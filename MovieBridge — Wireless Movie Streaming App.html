@@ -1,0 +1,4054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MovieBridge — Wireless Movie Streaming</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS (Self-contained dark theme — zero external CDN dependency)
+    ========================================================================= */
+    :root {
+      --bg: #101114;
+      --bg-elev: #15171c;
+      --card: #1C1E25;
+      --card-hover: #232630;
+      --primary: #7C5CFF;
+      --primary-hover: #9074ff;
+      --secondary: #00D4FF;
+      --secondary-soft: rgba(0, 212, 255, 0.14);
+      --text: #FFFFFF;
+      --text-muted: #a1a7b8;
+      --text-dim: #71788a;
+      --border: rgba(255, 255, 255, 0.09);
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.45;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 70% 45% at 15% -5%, rgba(124, 92, 255, 0.18), transparent 65%),
+        radial-gradient(ellipse 55% 40% at 85% 0%, rgba(0, 212, 255, 0.12), transparent 65%);
+      z-index: 0;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+      touch-action: manipulation;
+    }
+    select, input { font-family: inherit; }
+
+    button:focus-visible, .nav-tab:focus-visible, select:focus-visible, .file-item:focus-visible {
+      outline: 2px solid var(--secondary);
+      outline-offset: 2px;
+    }
+    button[aria-disabled="true"] { opacity: 0.56; }
+
+    /* Shell */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 14px 14px 52px;
+      overflow-x: clip;
+    }
+
+    /* Sticky Frosted Top Header */
+    .topbar {
+      position: sticky;
+      top: 10px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      background: rgba(24, 26, 33, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+      margin-bottom: 18px;
+      contain: layout style;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      user-select: none;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(124, 92, 255, 0.38);
+      transition: transform 0.2s ease;
+    }
+    .brand:hover .brand-logo { transform: scale(1.04); }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .brand-text p {
+      margin: 2px 0 0;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(16, 17, 20, 0.9);
+      padding: 4px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+    }
+
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 18px;
+      min-height: 40px;
+      border-radius: 9px;
+      font-size: 0.87rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+    }
+    .nav-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+    .nav-tab:active { transform: scale(0.97); }
+    .nav-tab.active {
+      color: #FFFFFF;
+      background: linear-gradient(135deg, var(--primary), #5d3df0);
+      box-shadow: 0 4px 14px rgba(124, 92, 255, 0.4);
+    }
+
+    .nav-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 99px;
+      background: rgba(16, 17, 20, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+    }
+    .dot.live { background: var(--success); box-shadow: 0 0 8px rgba(34, 197, 94, 0.85); animation: pulseDot 2s ease-in-out infinite; }
+    .dot.warn { background: var(--warning); box-shadow: 0 0 8px rgba(245, 158, 11, 0.75); }
+    .dot.off { background: var(--danger); box-shadow: 0 0 6px rgba(239, 68, 68, 0.6); }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.22); opacity: 0.7; }
+    }
+
+    /* Views */
+    .tab-panel { display: none; animation: fadeIn 0.22s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Common UI Atoms */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+      contain: layout style;
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 0.98rem; font-weight: 700; letter-spacing: -0.01em; }
+    .card-subtitle { font-size: 0.79rem; color: var(--text-muted); margin-top: 2px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-weight: 600;
+      border-radius: 11px;
+      padding: 10px 16px;
+      min-height: 40px;
+      font-size: 0.86rem;
+      transition: transform 0.12s ease, background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-sm { padding: 7px 13px; min-height: 36px; font-size: 0.81rem; border-radius: 9px; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), #5d3df0);
+      color: #FFFFFF;
+      box-shadow: 0 6px 18px rgba(124, 92, 255, 0.34);
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, var(--primary-hover), #6b4bf5); }
+    .btn-secondary {
+      background: rgba(0, 212, 255, 0.14);
+      color: var(--secondary);
+      border: 1px solid rgba(0, 212, 255, 0.35);
+    }
+    .btn-secondary:hover { background: rgba(0, 212, 255, 0.22); }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.26); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.18); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .pill.green { background: rgba(34, 197, 94, 0.14); color: #86efac; border-color: rgba(34, 197, 94, 0.3); }
+    .pill.cyan { background: rgba(0, 212, 255, 0.14); color: #67e8f9; border-color: rgba(0, 212, 255, 0.3); }
+    .pill.purple { background: rgba(124, 92, 255, 0.18); color: #c4b5fd; border-color: rgba(124, 92, 255, 0.35); }
+    .pill.amber { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.34); }
+    .pill.red { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.32); }
+
+    .collapsible { display: none; margin-top: 14px; }
+    .collapsible.open { display: block; animation: fadeIn 0.2s ease; }
+
+    .wrap-anywhere { overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
+    .hidden-input { display: none; }
+
+    /* =========================================================================
+       TAB 1: WATCH (HTML5 RECEIVER VIDEO PLAYER)
+    ========================================================================= */
+    .movie-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding: 0 2px;
+    }
+    .movie-title-wrap { min-width: 0; flex: 1; }
+    .movie-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      overflow-wrap: anywhere;
+    }
+    .movie-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .codec-banner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      font-size: 0.83rem;
+      margin-bottom: 12px;
+    }
+    .codec-banner.visible { display: flex; }
+
+    .player-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 220px;
+      background: #06070a;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.52);
+      user-select: none;
+    }
+    .player-stage:fullscreen { border-radius: 0; border: none; }
+
+    #videoEl, #demoCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      background: #06070a;
+    }
+    #demoCanvas { display: none; cursor: pointer; }
+    #videoEl { display: none; cursor: pointer; }
+
+    /* Empty Landing Overlay inside Player */
+    .player-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(124, 92, 255, 0.24), transparent 58%),
+        linear-gradient(180deg, #11131a, #08090d);
+      z-index: 4;
+    }
+    .empty-icon {
+      width: 66px;
+      height: 66px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(124, 92, 255, 0.25), rgba(0, 212, 255, 0.2));
+      border: 1px solid rgba(124, 92, 255, 0.4);
+      margin-bottom: 14px;
+      box-shadow: 0 12px 30px rgba(124, 92, 255, 0.22);
+    }
+    .player-empty h2 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .player-empty p {
+      margin: 0 0 18px;
+      max-width: 400px;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+    .empty-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* Subtitle Overlay */
+    .subtitle-layer {
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      bottom: 74px;
+      text-align: center;
+      pointer-events: none;
+      z-index: 6;
+      transition: bottom 0.2s ease;
+    }
+    .player-stage.controls-hidden .subtitle-layer { bottom: 26px; }
+    .subtitle-cue {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 8px;
+      background: rgba(8, 9, 12, 0.8);
+      color: #FFFFFF;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.35;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      max-width: 92%;
+    }
+
+    /* Reconnect Overlay */
+    .state-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      text-align: center;
+      background: rgba(10, 11, 15, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 8;
+    }
+    .state-overlay.visible { display: flex; }
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.16);
+      border-top-color: var(--secondary);
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Custom Controls Bar */
+    .controls-overlay {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 32px 14px 12px;
+      background: linear-gradient(transparent, rgba(5, 6, 9, 0.92) 72%);
+      z-index: 7;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+    .player-stage.controls-hidden .controls-overlay {
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+    }
+
+    .seek-wrap {
+      position: relative;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      margin-bottom: 4px;
+    }
+    .seek-track {
+      position: relative;
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.22);
+      overflow: hidden;
+      transition: height 0.14s ease;
+    }
+    .seek-wrap:hover .seek-track { height: 7px; }
+    .seek-buffer {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: rgba(0, 212, 255, 0.36);
+      border-radius: 99px;
+    }
+    .seek-progress {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      border-radius: 99px;
+    }
+    .seek-thumb {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 2px solid var(--secondary);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+    }
+    .seek-tooltip {
+      position: absolute;
+      bottom: 24px;
+      left: 0%;
+      transform: translateX(-50%);
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(16, 17, 20, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      display: none;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .controls-left, .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .ctrl-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.04);
+      transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+    }
+    .ctrl-btn:hover { background: rgba(255, 255, 255, 0.15); }
+    .ctrl-btn:active { transform: scale(0.93); }
+    .ctrl-btn.active { color: var(--secondary); background: rgba(0, 212, 255, 0.16); }
+
+    .time-readout {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: #e2e8f0;
+      margin-left: 4px;
+      white-space: nowrap;
+    }
+
+    .vol-slider {
+      width: 74px;
+      accent-color: var(--secondary);
+      cursor: pointer;
+    }
+
+    .speed-select {
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 5px 7px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .speed-select option { background: #1C1E25; color: #FFFFFF; }
+
+    .player-toolbar-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+      font-size: 0.84rem;
+    }
+    .stat-row:last-of-type { border-bottom: none; }
+    .stat-label { color: var(--text-muted); flex-shrink: 0; }
+    .stat-value { font-weight: 600; font-family: var(--font-mono); font-size: 0.8rem; text-align: right; }
+
+    .codec-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.82rem;
+    }
+
+    /* =========================================================================
+       TAB 2: SHARE FROM PHONE (Simple Clean Cards + Connected Devices)
+    ========================================================================= */
+    .sender-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .sender-grid > * { min-width: 0; }
+
+    .share-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+      contain: layout style;
+    }
+
+    .phone-notif {
+      background: rgba(34, 197, 94, 0.11);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.79rem;
+      color: #d1fae5;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+    }
+    .phone-notif.paused {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.26);
+      color: #fecaca;
+    }
+
+    .phone-step {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      min-width: 0;
+      transition: border-color 0.18s ease;
+    }
+    .phone-step:hover { border-color: rgba(124, 92, 255, 0.32); }
+
+    .step-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .step-heading b { color: #FFFFFF; }
+
+    .net-select {
+      width: 100%;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .net-select:hover { border-color: rgba(124, 92, 255, 0.5); }
+    .net-select:focus { border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.15); outline: none; }
+
+    .qr-box {
+      position: relative;
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 11px;
+      width: fit-content;
+      max-width: 100%;
+      margin: 8px auto 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 28px rgba(0, 212, 255, 0.18);
+      transition: opacity 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+    }
+    .qr-box.paused { box-shadow: none; filter: grayscale(0.7); }
+    #qrCanvas {
+      display: block;
+      width: 196px;
+      max-width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      image-rendering: pixelated;
+    }
+
+    .qr-paused-badge {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(16, 17, 20, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border-radius: 16px;
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: #fca5a5;
+      letter-spacing: 0.06em;
+    }
+
+    .url-copy-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      text-align: left;
+    }
+    .url-copy-box > span { min-width: 0; flex: 1; }
+
+    .mini-stats-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.81rem;
+      margin-top: 12px;
+    }
+    .mini-stats-bar strong { font-family: var(--font-mono); margin-left: 5px; }
+
+    .receiver-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      flex-wrap: wrap;
+      min-width: 0;
+      transition: border-color 0.16s ease;
+    }
+    .receiver-row:hover { border-color: rgba(0, 212, 255, 0.3); }
+    .receiver-info { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+    .device-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: rgba(124, 92, 255, 0.18);
+      color: #d6cbff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .chart-container { width: 100%; height: 140px; position: relative; contain: layout size; }
+    #bitrateChart { width: 100%; height: 100%; display: block; background: var(--bg); border-radius: 12px; border: 1px solid var(--border); }
+
+    .log-terminal {
+      background: #090a0d;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      line-height: 1.45;
+      max-height: 230px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      contain: layout style;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(124, 92, 255, 0.5) transparent;
+    }
+    .log-terminal::-webkit-scrollbar, .file-tree-card::-webkit-scrollbar, .code-viewer::-webkit-scrollbar { width: 6px; height: 6px; }
+    .log-terminal::-webkit-scrollbar-track, .file-tree-card::-webkit-scrollbar-track, .code-viewer::-webkit-scrollbar-track { background: transparent; }
+    .log-terminal::-webkit-scrollbar-thumb, .file-tree-card::-webkit-scrollbar-thumb, .code-viewer::-webkit-scrollbar-thumb {
+      background: rgba(124, 92, 255, 0.45);
+      border-radius: 99px;
+    }
+
+    .log-entry {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+      overflow-wrap: anywhere;
+    }
+    .log-entry:last-child { border-bottom: none; padding-bottom: 0; }
+    .log-time { color: var(--text-dim); flex-shrink: 0; }
+    .log-status-206 { color: var(--secondary); font-weight: 700; flex-shrink: 0; }
+    .log-status-200 { color: var(--success); font-weight: 700; flex-shrink: 0; }
+    .log-status-403 { color: var(--danger); font-weight: 700; flex-shrink: 0; }
+    .log-status-416 { color: var(--warning); font-weight: 700; flex-shrink: 0; }
+
+    /* =========================================================================
+       TAB 3: ANDROID STUDIO PROJECT CODE
+    ========================================================================= */
+    .studio-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .studio-layout {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .file-tree-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px;
+      max-height: 540px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(124, 92, 255, 0.5) transparent;
+    }
+    .file-item {
+      width: 100%;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      color: var(--text-muted);
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+    .file-item:hover { background: rgba(255, 255, 255, 0.06); color: #FFFFFF; }
+    .file-item.active { background: rgba(124, 92, 255, 0.22); color: #FFFFFF; border: 1px solid rgba(124, 92, 255, 0.42); }
+    .file-item-name { font-size: 0.82rem; font-weight: 600; font-family: var(--font-mono); overflow-wrap: anywhere; }
+    .file-item-path { font-size: 0.69rem; color: var(--text-dim); overflow-wrap: anywhere; }
+
+    .code-card {
+      background: #0c0d11;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      min-width: 0;
+    }
+    .code-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    .code-viewer {
+      margin: 0;
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1.52;
+      color: #e2e8f0;
+      max-height: 500px;
+      overflow: auto;
+      overscroll-behavior: contain;
+      white-space: pre;
+      tab-size: 4;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(124, 92, 255, 0.5) transparent;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .guide-step {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .guide-step strong { color: #FFFFFF; display: block; margin-bottom: 4px; }
+    .guide-step code {
+      background: rgba(124, 92, 255, 0.16);
+      color: #d8ccff;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 7, 10, 0.76);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 90;
+    }
+    .modal-backdrop.open { display: flex; animation: fadeIn 0.18s ease; }
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Toast Stack */
+    .toast-wrap {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 100;
+      pointer-events: none;
+      max-width: min(360px, calc(100vw - 32px));
+    }
+    .toast {
+      background: rgba(28, 30, 37, 0.96);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-left: 3px solid var(--secondary);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      animation: toastIn 0.2s ease;
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 900px) {
+      .sender-grid { grid-template-columns: 1fr; }
+      .studio-layout { grid-template-columns: 1fr; }
+      .file-tree-card { max-height: 230px; }
+    }
+    @media (max-width: 680px) {
+      .app-shell { padding: 8px 10px 40px; }
+      .topbar { top: 6px; padding: 10px 12px; gap: 10px; }
+      .brand-text p { display: none; }
+      .nav-tabs { width: 100%; justify-content: space-between; order: 3; }
+      .nav-tab { flex: 1; padding: 9px 10px; font-size: 0.83rem; }
+      .vol-slider { display: none; }
+      .ctrl-btn { width: 35px; height: 35px; }
+      .time-readout { font-size: 0.72rem; }
+      .subtitle-cue { font-size: 0.88rem; }
+      #btnPip { display: none; }
+      .toast-wrap { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+    }
+    @media (max-width: 420px) {
+      .brand-logo { width: 34px; height: 34px; }
+      .nav-status { font-size: 0.72rem; padding: 6px 10px; }
+      .share-card { padding: 14px; }
+      .phone-step { padding: 12px; }
+      .player-empty h2 { font-size: 1.05rem; }
+      .player-empty p { font-size: 0.81rem; margin-bottom: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sticky Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="mbGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#7C5CFF" />
+              <stop offset="100%" stop-color="#00D4FF" />
+            </linearGradient>
+          </defs>
+          <rect width="40" height="40" rx="11" fill="url(#mbGrad)" />
+          <path d="M12 13.5C12 12.1 13.5 11.2 14.7 11.9L28 19.6C29.2 20.3 29.2 22 28 22.7L14.7 30.4C13.5 31.1 12 30.2 12 28.8V13.5Z" fill="#101114" fill-opacity="0.28" transform="translate(1.5,1.5)" />
+          <path d="M12 13.5C12 12.1 13.5 11.2 14.7 11.9L27.5 19.3C28.7 20 28.7 21.7 27.5 22.4L14.7 29.8C13.5 30.5 12 29.6 12 28.2V13.5Z" fill="#FFFFFF" />
+          <circle cx="29.5" cy="10.5" r="3" fill="#00D4FF" stroke="#101114" stroke-width="1.5" />
+        </svg>
+        <div class="brand-text">
+          <h1>MovieBridge</h1>
+          <p>Stream straight from phone • No uploads</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Main navigation">
+        <button type="button" class="nav-tab active" data-tab="receiver" role="tab" aria-selected="true">Watch</button>
+        <button type="button" class="nav-tab" data-tab="sender" role="tab" aria-selected="false">Share</button>
+        <button type="button" class="nav-tab" data-tab="studio" role="tab" aria-selected="false">Code</button>
+      </nav>
+
+      <div class="nav-status" id="globalStatusPill" aria-live="polite">
+        <span class="dot live" id="globalStatusDot"></span>
+        <span id="globalStatusText">Live</span>
+      </div>
+    </header>
+
+    <!-- Hidden File Inputs -->
+    <input type="file" id="movieInput" class="hidden-input" accept="video/*,.mkv,.mp4,.webm,.mov,.m4v,.avi" />
+    <input type="file" id="subInput" class="hidden-input" accept=".vtt,.srt,text/vtt" />
+
+    <!-- =======================================================================
+         TAB 1: WATCH (HTML5 RECEIVER VIDEO PLAYER)
+    ======================================================================== -->
+    <section id="tab-receiver" class="tab-panel active" role="tabpanel">
+      <div class="movie-header-row">
+        <div class="movie-title-wrap">
+          <h2 class="movie-title" id="movieTitleDisplay">Interstellar_Trailer_Demo.mp4</h2>
+          <div class="movie-sub" id="movieMetaSub">Ready to stream directly from Android • Zero cloud upload</div>
+        </div>
+        <span class="pill green" id="connPill" aria-live="polite">
+          <span class="dot live"></span> Connected
+        </span>
+      </div>
+
+      <div class="codec-banner" id="codecBanner" role="alert">
+        <span style="font-size:1.1rem;flex-shrink:0;">⚠️</span>
+        <span id="codecBannerText">Browser codec warning</span>
+      </div>
+
+      <!-- Theater Stage -->
+      <div class="player-stage" id="playerStage">
+        <video id="videoEl" playsinline preload="metadata"></video>
+        <canvas id="demoCanvas"></canvas>
+
+        <!-- Empty State Overlay -->
+        <div class="player-empty" id="playerEmpty">
+          <div class="empty-icon">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+          </div>
+          <h2>Ready to Stream Locally</h2>
+          <p>Pick any movie file from your device to test instant playback, or start the built-in HD demo stream with HTTP 206 seeking.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary" id="btnPickMovieEmpty">Pick Movie File</button>
+            <button type="button" class="btn btn-secondary" id="btnLaunchDemo">Try Demo Video</button>
+          </div>
+        </div>
+
+        <!-- Subtitle Overlay -->
+        <div class="subtitle-layer" id="subtitleLayer" aria-live="off"></div>
+
+        <!-- Reconnecting Overlay -->
+        <div class="state-overlay" id="playerStateOverlay">
+          <div class="spinner" aria-hidden="true"></div>
+          <div style="font-size:1rem;font-weight:700;" id="overlayTitle">Reconnecting to phone...</div>
+          <div style="font-size:0.84rem;color:var(--text-muted);max-width:340px;" id="overlaySub">Waiting for Wi-Fi or Hotspot link. Your movie stays on the sender phone.</div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnRetryConn">Reconnect Now</button>
+        </div>
+
+        <!-- Custom Video Controls -->
+        <div class="controls-overlay" id="controlsOverlay">
+          <div class="seek-wrap" id="seekWrap" aria-label="Seek timeline">
+            <div class="seek-track">
+              <div class="seek-buffer" id="seekBuffer"></div>
+              <div class="seek-progress" id="seekProgress"></div>
+            </div>
+            <div class="seek-thumb" id="seekThumb"></div>
+            <div class="seek-tooltip" id="seekTooltip">0:00</div>
+          </div>
+
+          <div class="controls-row">
+            <div class="controls-left">
+              <button type="button" class="ctrl-btn" id="btnPlayPause" aria-label="Play or pause">
+                <svg id="iconPlay" width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                <svg id="iconPause" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>
+              </button>
+              <button type="button" class="ctrl-btn" id="btnBack10" aria-label="Back 10 seconds" title="-10s">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5"></path><path d="M18 17l-5-5 5-5"></path></svg>
+              </button>
+              <button type="button" class="ctrl-btn" id="btnFwd10" aria-label="Forward 10 seconds" title="+10s">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 17l5-5-5-5"></path><path d="M6 17l5-5-5-5"></path></svg>
+              </button>
+              <button type="button" class="ctrl-btn" id="btnMute" aria-label="Mute or unmute">
+                <svg id="iconVol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+                <svg id="iconMuted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+              </button>
+              <input type="range" class="vol-slider" id="volSlider" min="0" max="1" step="0.02" value="1" aria-label="Volume" />
+              <span class="time-readout" id="timeReadout">0:00 / 0:00</span>
+            </div>
+
+            <div class="controls-right">
+              <select id="speedSelect" class="speed-select" aria-label="Playback speed">
+                <option value="0.5">0.5x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2x</option>
+              </select>
+              <button type="button" class="ctrl-btn active" id="btnSubToggle" aria-label="Toggle subtitles" title="Subtitles">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="6" y1="12" x2="11" y2="12"></line><line x1="14" y1="12" x2="18" y2="12"></line><line x1="6" y1="15.5" x2="15" y2="15.5"></line></svg>
+              </button>
+              <button type="button" class="ctrl-btn" id="btnPip" aria-label="Picture in picture" title="PiP">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><rect x="12" y="11" width="7" height="6" rx="1"></rect></svg>
+              </button>
+              <button type="button" class="ctrl-btn" id="btnFullscreen" aria-label="Toggle fullscreen" title="Fullscreen">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Simple Controls Bar Below Player -->
+      <div class="player-toolbar-bar">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnPickMovieBar">Pick Video</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnPickSubBar">Subtitles</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnDemoBar">Demo</button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnToggleDetails" aria-expanded="false" aria-controls="playerDetailsCard">More ▾</button>
+      </div>
+
+      <!-- Collapsible Video Info & Codec Matrix -->
+      <div class="collapsible" id="playerDetailsCard">
+        <div class="details-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Video Info</div>
+                <div class="card-subtitle">Playback &amp; subtitle options</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                <span class="pill green" id="playbackHealthPill">Idle</span>
+                <span class="pill cyan" id="subStatusPill">Sub: None</span>
+              </div>
+            </div>
+            <div class="stat-row"><span class="stat-label">File Name</span><span class="stat-value wrap-anywhere" id="statFileName">Interstellar_Trailer_Demo.mp4</span></div>
+            <div class="stat-row"><span class="stat-label">Format</span><span class="stat-value" id="statMime">video/mp4</span></div>
+            <div class="stat-row"><span class="stat-label">Size</span><span class="stat-value" id="statSize">1.84 GB</span></div>
+            <div class="stat-row"><span class="stat-label">Buffered Ahead</span><span class="stat-value" id="statBuffered">0.0 s</span></div>
+            <div class="stat-row"><span class="stat-label">Session Key</span><span class="stat-value" id="statTokenMasked">••••</span></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:0.84rem;color:var(--text-muted);">
+              <span>Subtitle Size</span>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnSubSmaller" aria-label="Decrease subtitle size">A−</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnSubLarger" aria-label="Increase subtitle size">A+</button>
+              </div>
+            </div>
+            <div style="margin-top:12px;">
+              <button type="button" class="btn btn-ghost btn-sm" style="width:100%;" id="btnSimDrop">Test Wi-Fi Reconnect</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Browser Codec Support</div>
+                <div class="card-subtitle">Live HTML5 <code>canPlayType()</code> check</div>
+              </div>
+              <span class="pill purple">Detected</span>
+            </div>
+            <div id="codecMatrix" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 2: SHARE FROM PHONE (QR + NETWORK + CONNECTED DEVICES)
+    ======================================================================== -->
+    <section id="tab-sender" class="tab-panel" role="tabpanel">
+      <div class="sender-grid">
+        <!-- Left: 1-2-3 Phone Share Card -->
+        <div class="share-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <div style="font-size:1.05rem;font-weight:700;">Share from Phone</div>
+              <div style="font-size:0.78rem;color:var(--text-muted);">File stays safely on your phone</div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnHelpModal">Help</button>
+          </div>
+
+          <div class="phone-notif" id="phoneFgNotif" aria-live="polite">
+            <span id="phoneNotifLabel"><strong>Background On</strong> • Screen can stay off</span>
+            <span class="pill green" id="phoneNotifCount">2 devices</span>
+          </div>
+
+          <!-- Step 1 -->
+          <div class="phone-step">
+            <div class="step-heading">
+              <span><b>1.</b> Pick a Movie</span>
+              <span class="pill purple" id="phoneFileExt">MP4</span>
+            </div>
+            <div class="wrap-anywhere" style="font-size:0.9rem;font-weight:700;" id="phoneMovieName">Interstellar_Trailer_Demo.mp4</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin:3px 0 12px;" id="phoneMovieMeta">1.84 GB • Never uploaded</div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="btnPhonePickMovie">Choose Movie</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnPhonePickSub">+ Sub</button>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="phone-step">
+            <div class="step-heading">
+              <span><b>2.</b> Network &amp; Server</span>
+              <span class="pill green" id="phoneServerBadge" aria-live="polite">Live :8080</span>
+            </div>
+            <select id="networkSelect" class="net-select" aria-label="Network type">
+              <option value="192.168.1.42">Same Wi-Fi (192.168.1.42)</option>
+              <option value="192.168.43.1">Phone Hotspot (192.168.43.1)</option>
+              <option value="192.168.137.1">USB Tether (192.168.137.1)</option>
+            </select>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn-danger btn-sm" style="flex:1;" id="btnToggleServer" aria-pressed="true">Stop Sharing</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnRestartServer">Restart</button>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="phone-step" style="text-align:center;">
+            <div class="step-heading" style="justify-content:center;">
+              <span><b>3.</b> Scan QR on Tablet / Laptop</span>
+            </div>
+            <div class="qr-box" id="qrBox">
+              <canvas id="qrCanvas" width="246" height="246" aria-label="Stream QR code"></canvas>
+              <div class="qr-paused-badge" id="qrPausedBadge">PAUSED</div>
+            </div>
+            <div class="url-copy-box">
+              <span id="serverUrlText">http://192.168.1.42:8080/?token=...</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnCopyUrl">Copy</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnRotateToken" style="margin-top:10px;width:100%;">New Link (Kick Old Devices)</button>
+          </div>
+        </div>
+
+        <!-- Right: Connected Devices & Optional Advanced Log -->
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Connected Devices</div>
+                <div class="card-subtitle">Tap <strong>Remove</strong> to disconnect anytime</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAddSimReceiver">+ Test Device</button>
+            </div>
+            <div id="receiversList" aria-live="polite" style="display:flex;flex-direction:column;gap:10px;"></div>
+            <div class="mini-stats-bar">
+              <span style="color:var(--text-muted);">Speed:<strong style="color:var(--secondary);" id="kpiBitrate">14.6 Mbps</strong></span>
+              <span style="color:var(--text-muted);">Devices:<strong id="kpiReceivers">2 / 5</strong></span>
+              <span style="color:var(--text-muted);">Sent:<strong style="color:var(--success);" id="kpiTotalMb">186 MB</strong></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header" style="margin-bottom:0;">
+              <div>
+                <div class="card-title">Advanced Log</div>
+                <div class="card-subtitle">Bitrate graph &amp; HTTP 206 chunks</div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnToggleTech" aria-expanded="false" aria-controls="techDetailsBox">Show ▾</button>
+            </div>
+
+            <div class="collapsible" id="techDetailsBox">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px;">
+                <span style="font-size:0.82rem;color:var(--text-muted);">Live Bitrate (<span id="kpiChunks">42</span> chunks)</span>
+                <span class="pill cyan" id="chartStatusPill">Live</span>
+              </div>
+              <div class="chart-container">
+                <canvas id="bitrateChart"></canvas>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;">
+                <span style="font-size:0.84rem;font-weight:700;">HTTP 206 Stream Log</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnClearLogs">Clear</button>
+              </div>
+              <div class="log-terminal" id="httpLogTerminal"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 3: ANDROID STUDIO PROJECT CODE & ZIP EXPORTER
+    ======================================================================== -->
+    <section id="tab-studio" class="tab-panel" role="tabpanel">
+      <div class="card" style="margin-bottom:14px;">
+        <div class="studio-top" style="margin-bottom:0;">
+          <div>
+            <div class="card-title" style="font-size:1.05rem;">Complete Android Studio Project (Kotlin + Compose)</div>
+            <div class="card-subtitle">NanoHTTPD HTTP 206 streaming • SAF Picker • ZXing QR • Foreground Service</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnToggleGuide" aria-expanded="false" aria-controls="buildGuideBox">Build Guide ▾</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnDownloadZip">Download Project (.zip)</button>
+          </div>
+        </div>
+
+        <div class="collapsible" id="buildGuideBox">
+          <div class="guide-grid">
+            <div class="guide-step">
+              <strong>1. Build APK</strong>
+              Extract <code>MovieBridge-Android.zip</code>, open in Android Studio (JDK 17), wait for Gradle Sync, then run <code>./gradlew :app:assembleDebug</code>. APK outputs to <code>app/build/outputs/apk/debug/</code>.
+            </div>
+            <div class="guide-step">
+              <strong>2. Phone → Tablet Test</strong>
+              Connect both to the same Wi-Fi (or turn on Android Hotspot). Select a movie via SAF, press <strong>Start Streaming</strong>, scan the QR code on tablet/laptop, and test pause, seek, volume, subtitles &amp; screen-off playback.
+            </div>
+            <div class="guide-step">
+              <strong>3. Troubleshooting</strong>
+              Link won't open? Disable VPN &amp; router AP/Client isolation or switch to Hotspot. No sound on MKV? Browser lacks AC3/DTS support — use MP4 (H.264/AAC) or VLC/Chrome.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="studio-layout">
+        <div class="file-tree-card" id="fileTree" role="listbox" aria-label="Project source files"></div>
+        <div class="code-card">
+          <div class="code-card-head">
+            <div>
+              <div style="font-family:var(--font-mono);font-size:0.84rem;font-weight:700;" id="activeFileName">MovieStreamingServer.kt</div>
+              <div style="font-family:var(--font-mono);font-size:0.71rem;color:var(--text-dim);" id="activeFilePath">app/src/main/java/com/moviebridge/app/server/MovieStreamingServer.kt</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyCode">Copy File</button>
+          </div>
+          <pre class="code-viewer" id="codeViewer"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <h3 id="helpModalTitle" style="margin:0;font-size:1.08rem;font-weight:700;">How MovieBridge Works</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseHelp">Close</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:0.88rem;color:var(--text-muted);line-height:1.5;">
+        <div><strong style="color:#FFFFFF;">1. Same Wi-Fi or Hotspot:</strong> Keep your phone and tablet/laptop connected together. No internet needed.</div>
+        <div><strong style="color:#FFFFFF;">2. No Uploads:</strong> Your movie never leaves your Android phone. It streams chunk-by-chunk using HTTP 206 Range Requests.</div>
+        <div><strong style="color:#FFFFFF;">3. Smooth Playback:</strong> Use <strong>MP4 (H.264 / AAC)</strong> files for best browser compatibility on iPad, Android tablets, and laptops.</div>
+        <div><strong style="color:#FFFFFF;">4. Large 4K / Heavy Files:</strong> Use 5 GHz Wi-Fi or Phone Hotspot for fast seeking with zero stutter.</div>
+        <div><strong style="color:#FFFFFF;">5. Link not opening?</strong> Turn off VPN or router guest/AP isolation, or switch to Phone Hotspot.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <!-- =========================================================================
+       EMBEDDED ANDROID STUDIO PROJECT FILES (Zero escaping, no raw closing script)
+  ========================================================================== -->
+  <script type="text/plain" data-file="settings.gradle.kts" data-path="settings.gradle.kts">pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "MovieBridge"
+include(":app")</script>
+
+  <script type="text/plain" data-file="build.gradle.kts" data-path="build.gradle.kts">plugins {
+    id("com.android.application") version "8.5.2" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.0" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.0" apply false
+}</script>
+
+  <script type="text/plain" data-file="app/build.gradle.kts" data-path="app/build.gradle.kts">plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "com.moviebridge.app"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.moviebridge.app"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0.0-mvp"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
+    implementation(composeBom)
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
+    implementation("androidx.activity:activity-compose:1.9.1")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+
+    // Embedded lightweight HTTP server for HTTP 206 Range streaming
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
+
+    // Offline QR code generation
+    implementation("com.google.zxing:core:3.5.3")
+}</script>
+
+  <script type="text/plain" data-file="AndroidManifest.xml" data-path="app/src/main/AndroidManifest.xml"><?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MovieBridge"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".service.StreamingForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+    </application>
+</manifest></script>
+
+  <script type="text/plain" data-file="MovieStreamingServer.kt" data-path="app/src/main/java/com/moviebridge/app/server/MovieStreamingServer.kt">package com.moviebridge.app.server
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import fi.iki.elonen.NanoHTTPD
+import java.io.FileInputStream
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+
+data class ConnectedReceiver(
+    val id: String,
+    val ip: String,
+    val userAgent: String,
+    val lastActiveMs: Long,
+    val bytesSent: Long
+)
+
+/**
+ * Local HTTP server streaming a single SAF-selected movie URI using
+ * HTTP 206 Partial Content Range requests without loading the file into RAM.
+ */
+class MovieStreamingServer(
+    private val resolver: ContentResolver,
+    private val movieUri: Uri,
+    private val movieTitle: String,
+    private val mimeType: String,
+    private val fileSizeBytes: Long,
+    private val subtitleUri: Uri?,
+    port: Int = 8080,
+    @Volatile var sessionToken: String,
+    private val maxReceivers: Int = 5,
+    private val onStateChanged: (List<ConnectedReceiver>, Long) -> Unit
+) : NanoHTTPD(port) {
+
+    private val receivers = ConcurrentHashMap<String, ConnectedReceiver>()
+    private val kickedIds = ConcurrentHashMap.newKeySet<String>()
+    private val totalBytesSent = AtomicLong(0L)
+
+    fun disconnectReceiver(clientId: String) {
+        kickedIds.add(clientId)
+        receivers.remove(clientId)
+        notifyListeners()
+    }
+
+    fun rotateToken(newToken: String) {
+        sessionToken = newToken
+        receivers.clear()
+        kickedIds.clear()
+        notifyListeners()
+    }
+
+    override fun serve(session: IHTTPSession): Response {
+        val providedToken = session.parameters["token"]?.firstOrNull()
+        if (providedToken != sessionToken) {
+            return newFixedLengthResponse(
+                Response.Status.FORBIDDEN,
+                "text/plain",
+                "Invalid or expired MovieBridge session token."
+            )
+        }
+
+        val ip = session.remoteIpAddress ?: "unknown"
+        val ua = session.headers["user-agent"] ?: "Browser"
+        val cookieId = session.cookies.read("mb_cid")
+        val clientId = cookieId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString().take(8)
+
+        if (kickedIds.contains(clientId)) {
+            return newFixedLengthResponse(
+                Response.Status.FORBIDDEN,
+                "text/plain",
+                "Disconnected by the MovieBridge sender."
+            )
+        }
+
+        val existing = receivers[clientId]
+        if (existing == null && receivers.size >= maxReceivers) {
+            return newFixedLengthResponse(
+                Response.Status.TOO_MANY_REQUESTS,
+                "text/plain",
+                "Maximum receiver limit ($maxReceivers) reached."
+            )
+        }
+
+        receivers[clientId] = ConnectedReceiver(
+            id = clientId,
+            ip = ip,
+            userAgent = ua.take(48),
+            lastActiveMs = System.currentTimeMillis(),
+            bytesSent = existing?.bytesSent ?: 0L
+        )
+        notifyListeners()
+
+        val resp = when (session.uri) {
+            "/", "/index.html" -> {
+                val html = ReceiverWebAssets.buildHtml(
+                    title = movieTitle,
+                    mimeType = mimeType,
+                    fileSize = fileSizeBytes,
+                    token = sessionToken,
+                    hasSubtitle = subtitleUri != null
+                )
+                newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
+            }
+            "/stream" -> serveVideoRange(session, clientId)
+            "/subtitle.vtt" -> serveSubtitle()
+            else -> newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not found")
+        }
+
+        if (cookieId == null) {
+            resp.addHeader("Set-Cookie", "mb_cid=$clientId; Path=/; HttpOnly; SameSite=Lax")
+        }
+        resp.addHeader("Cache-Control", "no-store")
+        return resp
+    }
+
+    private fun serveVideoRange(session: IHTTPSession, clientId: String): Response {
+        val total = fileSizeBytes
+        if (total <= 0L) {
+            return newFixedLengthResponse(
+                Response.Status.INTERNAL_ERROR,
+                "text/plain",
+                "Unable to determine movie file size."
+            )
+        }
+
+        val isHead = session.method == Method.HEAD
+        val rangeHeader = session.headers["range"]
+        if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+            val parts = rangeHeader.removePrefix("bytes=").split(",")[0].trim().split("-")
+            val start = parts.getOrNull(0)?.toLongOrNull() ?: 0L
+            val endRaw = parts.getOrNull(1)?.toLongOrNull()
+            val end = if (endRaw == null || endRaw >= total) total - 1L else endRaw
+
+            if (start < 0L || start >= total || end < start) {
+                return newFixedLengthResponse(
+                    Response.Status.RANGE_NOT_SATISFIABLE,
+                    "text/plain",
+                    "Requested range not satisfiable."
+                ).apply {
+                    addHeader("Content-Range", "bytes */$total")
+                }
+            }
+
+            val contentLength = (end - start) + 1L
+            if (isHead) {
+                return newFixedLengthResponse(Response.Status.PARTIAL_CONTENT, mimeType, "").apply {
+                    addHeader("Accept-Ranges", "bytes")
+                    addHeader("Content-Range", "bytes $start-$end/$total")
+                    addHeader("Content-Disposition", "inline")
+                }
+            }
+
+            val stream = openBoundedStream(start, contentLength, clientId)
+            return newFixedLengthResponse(Response.Status.PARTIAL_CONTENT, mimeType, stream, contentLength).apply {
+                addHeader("Accept-Ranges", "bytes")
+                addHeader("Content-Range", "bytes $start-$end/$total")
+                addHeader("Content-Disposition", "inline")
+            }
+        }
+
+        if (isHead) {
+            return newFixedLengthResponse(Response.Status.OK, mimeType, "").apply {
+                addHeader("Accept-Ranges", "bytes")
+                addHeader("Content-Disposition", "inline")
+            }
+        }
+
+        val stream = openBoundedStream(0L, total, clientId)
+        return newFixedLengthResponse(Response.Status.OK, mimeType, stream, total).apply {
+            addHeader("Accept-Ranges", "bytes")
+            addHeader("Content-Disposition", "inline")
+        }
+    }
+
+    private fun openBoundedStream(offset: Long, length: Long, clientId: String): InputStream {
+        val pfd: ParcelFileDescriptor = resolver.openFileDescriptor(movieUri, "r")
+            ?: throw IOException("Unable to open SAF movie descriptor")
+        val fis = FileInputStream(pfd.fileDescriptor)
+        fis.channel.position(offset)
+
+        return object : FilterInputStream(fis) {
+            private var remaining = length
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (remaining <= 0L || kickedIds.contains(clientId)) return -1
+                val maxRead = minOf(len.toLong(), remaining).toInt()
+                val readCount = super.read(b, off, maxRead)
+                if (readCount > 0) {
+                    remaining -= readCount
+                    totalBytesSent.addAndGet(readCount.toLong())
+                    receivers.computeIfPresent(clientId) { _, prev ->
+                        prev.copy(
+                            lastActiveMs = System.currentTimeMillis(),
+                            bytesSent = prev.bytesSent + readCount
+                        )
+                    }
+                }
+                return readCount
+            }
+
+            override fun close() {
+                try {
+                    super.close()
+                } finally {
+                    pfd.close()
+                }
+            }
+        }
+    }
+
+    private fun serveSubtitle(): Response {
+        val uri = subtitleUri ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No subtitle")
+        val raw = resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+        val vtt = if (raw.trimStart().startsWith("WEBVTT")) raw else {
+            "WEBVTT\n\n" + raw.replace(Regex("(\\d{2}:\\d{2}:\\d{2}),(\\d{3})"), "$1.$2")
+        }
+        return newFixedLengthResponse(Response.Status.OK, "text/vtt; charset=utf-8", vtt)
+    }
+
+    private fun notifyListeners() {
+        onStateChanged(receivers.values.sortedByDescending { it.lastActiveMs }, totalBytesSent.get())
+    }
+}</script>
+
+  <script type="text/plain" data-file="StreamingForegroundService.kt" data-path="app/src/main/java/com/moviebridge/app/service/StreamingForegroundService.kt">package com.moviebridge.app.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.moviebridge.app.MainActivity
+
+/**
+ * Keeps the local HTTP streaming server alive when the Android screen turns off.
+ */
+class StreamingForegroundService : Service() {
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        createChannel()
+        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "MovieBridge Streaming"
+        val url = intent?.getStringExtra(EXTRA_URL) ?: "Local Wi-Fi Server Active"
+
+        // Always promote immediately to avoid Android 12+ ForegroundServiceDidNotStartInTimeException
+        val notification = buildNotification(title, url)
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIF_ID, notification, type)
+
+        if (intent?.action == ACTION_STOP) {
+            releaseLocks()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        acquireLocks()
+        return START_STICKY
+    }
+
+    private fun acquireLocks() {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (wakeLock == null) {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MovieBridge::StreamWake")
+            wakeLock?.setReferenceCounted(false)
+        }
+        if (wakeLock?.isHeld == false) wakeLock?.acquire(4 * 60 * 60 * 1000L)
+
+        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        if (wifiLock == null) {
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                @Suppress("DEPRECATION")
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            wifiLock = wm.createWifiLock(mode, "MovieBridge::StreamWifi")
+            wifiLock?.setReferenceCounted(false)
+        }
+        if (wifiLock?.isHeld == false) wifiLock?.acquire()
+    }
+
+    private fun releaseLocks() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wifiLock?.let { if (it.isHeld) it.release() }
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(NotificationManager::class.java)
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "MovieBridge Streaming",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            nm.createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(title: String, url: String): Notification {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("Streaming: $title")
+            .setContentText(url)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setOngoing(true)
+            .setContentIntent(openIntent)
+            .build()
+    }
+
+    override fun onDestroy() {
+        releaseLocks()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val CHANNEL_ID = "moviebridge_stream_channel"
+        private const val NOTIF_ID = 1042
+        const val ACTION_STOP = "com.moviebridge.app.STOP_STREAM"
+        const val EXTRA_TITLE = "extra_title"
+        const val EXTRA_URL = "extra_url"
+    }
+}</script>
+
+  <script type="text/plain" data-file="ReceiverWebAssets.kt" data-path="app/src/main/java/com/moviebridge/app/server/ReceiverWebAssets.kt">package com.moviebridge.app.server
+
+/**
+ * Self-contained HTML5 Receiver Player served directly from the Android phone.
+ * Supports touch/mouse scrubbing, subtitles, fullscreen, and zero downloads.
+ */
+object ReceiverWebAssets {
+
+    fun buildHtml(
+        title: String,
+        mimeType: String,
+        fileSize: Long,
+        token: String,
+        hasSubtitle: Boolean
+    ): String {
+        val safeTitle = escapeJson(title).replace("</", "<\\/")
+        val safeMime = escapeJson(mimeType).replace("</", "<\\/")
+        val safeToken = escapeJson(token).replace("</", "<\\/")
+        val subTag = if (hasSubtitle) {
+            "<track kind=\"subtitles\" label=\"Subtitles\" src=\"/subtitle.vtt?token=$safeToken\" default>"
+        } else {
+            ""
+        }
+
+        return """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>$safeTitle — MovieBridge</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#101114;color:#fff;font-family:system-ui,-apple-system,sans-serif;padding:16px}
+  .wrap{max-width:1040px;margin:0 auto}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  h1{font-size:1.1rem;margin:0;word-break:break-word}
+  .badge{background:rgba(0,212,255,.15);color:#00D4FF;border:1px solid rgba(0,212,255,.35);padding:5px 10px;border-radius:99px;font-size:.75rem;font-weight:700}
+  .stage{position:relative;background:#000;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.1)}
+  video{width:100%;max-height:72vh;display:block;background:#000}
+  .bar-row{display:flex;align-items:center;gap:10px;padding:12px;background:#1C1E25;border-top:1px solid rgba(255,255,255,.08);flex-wrap:wrap}
+  button{background:#7C5CFF;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;min-height:40px}
+  .track{flex:1;min-width:140px;height:18px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+  .track-bg{position:relative;width:100%;height:6px;background:rgba(255,255,255,.22);border-radius:99px;overflow:hidden}
+  .fill{height:100%;width:0;background:linear-gradient(90deg,#7C5CFF,#00D4FF)}
+  .time{font-family:monospace;font-size:.8rem;color:#cbd5e1}
+  #warn{display:none;margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.35);color:#fde68a;font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>$safeTitle</h1>
+    <span class="badge">Live LAN Stream • ${(fileSize / (1024 * 1024))} MB</span>
+  </div>
+  <div class="stage" id="stage">
+    <video id="v" playsinline preload="metadata" controlslist="nodownload">
+      <source src="/stream?token=$safeToken" type="$safeMime">
+      $subTag
+    </video>
+    <div class="bar-row">
+      <button id="bPlay" type="button">Play</button>
+      <div class="track" id="bar"><div class="track-bg"><div class="fill" id="fill"></div></div></div>
+      <span class="time" id="tm">0:00 / 0:00</span>
+      <button id="bFs" type="button">Fullscreen</button>
+    </div>
+  </div>
+  <div id="warn"></div>
+</div>
+<script>
+(function(){
+  var v = document.getElementById('v');
+  var bar = document.getElementById('bar');
+  var fill = document.getElementById('fill');
+  var tm = document.getElementById('tm');
+  var bPlay = document.getElementById('bPlay');
+  var warn = document.getElementById('warn');
+  var stage = document.getElementById('stage');
+
+  function fmt(s){
+    if(!isFinite(s) || s < 0) s = 0;
+    var m = Math.floor(s / 60), r = Math.floor(s % 60);
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  bPlay.onclick = function(){ if (v.paused) v.play(); else v.pause(); };
+  v.addEventListener('play', function(){ bPlay.textContent = 'Pause'; });
+  v.addEventListener('pause', function(){ bPlay.textContent = 'Play'; });
+  v.addEventListener('timeupdate', function(){
+    if (v.duration && isFinite(v.duration)) fill.style.width = ((v.currentTime / v.duration) * 100) + '%';
+    tm.textContent = fmt(v.currentTime) + ' / ' + fmt(v.duration);
+  });
+  v.addEventListener('error', function(){
+    warn.style.display = 'block';
+    warn.textContent = 'This browser could not decode this video format. Try MP4 (H.264/AAC).';
+  });
+
+  document.getElementById('bFs').onclick = function(){
+    if (document.fullscreenElement) document.exitFullscreen().catch(function(){});
+    else if (stage.requestFullscreen) stage.requestFullscreen().catch(function(){});
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+  };
+
+  var isDragging = false;
+  var seekPendingPct = null;
+  var seekFrame = 0;
+  function applySeekPct(pct){
+    if (v.duration && isFinite(v.duration) && v.duration > 0) {
+      v.currentTime = Math.max(0, Math.min(1, pct)) * v.duration;
+    }
+  }
+  function getPct(x){
+    var r = bar.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (x - r.left) / Math.max(1, r.width)));
+  }
+  function queueSeek(x, immediate){
+    var pct = getPct(x);
+    if (immediate) {
+      if (seekFrame) { cancelAnimationFrame(seekFrame); seekFrame = 0; }
+      seekPendingPct = null;
+      applySeekPct(pct);
+      return;
+    }
+    seekPendingPct = pct;
+    if (!seekFrame) {
+      seekFrame = requestAnimationFrame(function(){
+        seekFrame = 0;
+        if (seekPendingPct !== null) {
+          var target = seekPendingPct;
+          seekPendingPct = null;
+          applySeekPct(target);
+        }
+      });
+    }
+  }
+  function stopDrag(){
+    if (!isDragging) return;
+    isDragging = false;
+    if (seekFrame) { cancelAnimationFrame(seekFrame); seekFrame = 0; }
+    if (seekPendingPct !== null) {
+      var target = seekPendingPct;
+      seekPendingPct = null;
+      applySeekPct(target);
+    }
+  }
+
+  bar.addEventListener('mousedown', function(e){ isDragging = true; queueSeek(e.clientX, true); });
+  window.addEventListener('mousemove', function(e){ if (isDragging) queueSeek(e.clientX, false); });
+  window.addEventListener('mouseup', stopDrag);
+  window.addEventListener('blur', stopDrag);
+  bar.addEventListener('touchstart', function(e){
+    if (!e.touches || !e.touches.length) return;
+    isDragging = true;
+    queueSeek(e.touches[0].clientX, true);
+  }, { passive: true });
+  bar.addEventListener('touchmove', function(e){
+    if (!isDragging || !e.touches || !e.touches.length) return;
+    if (e.cancelable) e.preventDefault();
+    queueSeek(e.touches[0].clientX, false);
+  }, { passive: false });
+  bar.addEventListener('touchend', stopDrag);
+  bar.addEventListener('touchcancel', stopDrag);
+})();
+__CLOSE_SCRIPT__
+</body>
+</html>""".trimIndent()
+    }
+
+    private fun escapeJson(value: String): String =
+        value.replace("\\", "\\\\").replace("\"", "\\\"").replace("<", "&lt;").replace(">", "&gt;")
+}</script>
+
+  <script type="text/plain" data-file="QrCodeGenerator.kt" data-path="app/src/main/java/com/moviebridge/app/util/QrCodeGenerator.kt">package com.moviebridge.app.util
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+
+object QrCodeGenerator {
+    fun generate(content: String, sizePx: Int = 512): Bitmap {
+        val hints = mapOf(EncodeHintType.MARGIN to 2)
+        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565)
+        for (x in 0 until sizePx) {
+            for (y in 0 until sizePx) {
+                bmp.setPixel(x, y, if (matrix[x, y]) Color.BLACK else Color.WHITE)
+            }
+        }
+        return bmp
+    }
+}</script>
+
+  <script type="text/plain" data-file="NetworkUtils.kt" data-path="app/src/main/java/com/moviebridge/app/util/NetworkUtils.kt">package com.moviebridge.app.util
+
+import java.net.Inet4Address
+import java.net.NetworkInterface
+
+object NetworkUtils {
+    fun getLocalIpAddress(): String? {
+        return try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            val candidates = interfaces.filter { it.isUp && !it.isLoopback }
+            val preferred = candidates.firstOrNull {
+                val n = it.name.lowercase()
+                n.startsWith("wlan") || n.startsWith("ap") || n.startsWith("swlan") || n.startsWith("rndis")
+            } ?: candidates.firstOrNull()
+
+            preferred?.inetAddresses?.toList()
+                ?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
+                ?.hostAddress
+        } catch (_: Exception) {
+            null
+        }
+    }
+}</script>
+
+  <script type="text/plain" data-file="FileMetadataUtils.kt" data-path="app/src/main/java/com/moviebridge/app/util/FileMetadataUtils.kt">package com.moviebridge.app.util
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+
+data class MovieMetadata(
+    val uri: Uri,
+    val displayName: String,
+    val sizeBytes: Long,
+    val mimeType: String
+)
+
+object FileMetadataUtils {
+    fun readMetadata(resolver: ContentResolver, uri: Uri): MovieMetadata {
+        var name = "Selected_Movie.mp4"
+        var size = -1L
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIdx >= 0 && !cursor.isNull(nameIdx)) name = cursor.getString(nameIdx)
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) size = cursor.getLong(sizeIdx)
+                }
+            }
+        val mime = resolver.getType(uri) ?: if (name.lowercase().endsWith(".mkv")) "video/x-matroska" else "video/mp4"
+        return MovieMetadata(uri, name, size, mime)
+    }
+}</script>
+
+  <script type="text/plain" data-file="MovieBridgeViewModel.kt" data-path="app/src/main/java/com/moviebridge/app/MovieBridgeViewModel.kt">package com.moviebridge.app
+
+import android.app.Application
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import com.moviebridge.app.server.ConnectedReceiver
+import com.moviebridge.app.server.MovieStreamingServer
+import com.moviebridge.app.service.StreamingForegroundService
+import com.moviebridge.app.util.FileMetadataUtils
+import com.moviebridge.app.util.MovieMetadata
+import com.moviebridge.app.util.NetworkUtils
+import com.moviebridge.app.util.QrCodeGenerator
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.security.SecureRandom
+
+data class MovieBridgeUiState(
+    val movie: MovieMetadata? = null,
+    val subtitleUri: Uri? = null,
+    val isRunning: Boolean = false,
+    val streamUrl: String = "",
+    val qrBitmap: Bitmap? = null,
+    val receivers: List<ConnectedReceiver> = emptyList(),
+    val totalBytesSent: Long = 0L,
+    val statusMessage: String = "Select a movie to begin"
+)
+
+class MovieBridgeViewModel(private val app: Application) : AndroidViewModel(app) {
+
+    private val _state = MutableStateFlow(MovieBridgeUiState())
+    val state: StateFlow<MovieBridgeUiState> = _state.asStateFlow()
+
+    private var server: MovieStreamingServer? = null
+    private var token: String = generateToken()
+    private val port = 8080
+
+    fun onMovieSelected(uri: Uri) {
+        try {
+            app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
+            // Some SAF providers grant temporary read access only
+        }
+        val meta = FileMetadataUtils.readMetadata(app.contentResolver, uri)
+        _state.update { it.copy(movie = meta, statusMessage = "Ready: ${meta.displayName}") }
+    }
+
+    fun onSubtitleSelected(uri: Uri) {
+        _state.update { it.copy(subtitleUri = uri, statusMessage = "Subtitle attached") }
+    }
+
+    fun startServer() {
+        val movie = _state.value.movie ?: return
+        stopServer()
+        token = generateToken()
+
+        val ip = NetworkUtils.getLocalIpAddress() ?: "192.168.43.1"
+        val url = "http://$ip:$port/?token=$token"
+        val qr = QrCodeGenerator.generate(url)
+
+        server = MovieStreamingServer(
+            resolver = app.contentResolver,
+            movieUri = movie.uri,
+            movieTitle = movie.displayName,
+            mimeType = movie.mimeType,
+            fileSizeBytes = movie.sizeBytes,
+            subtitleUri = _state.value.subtitleUri,
+            port = port,
+            sessionToken = token,
+            onStateChanged = { list, sent ->
+                _state.update { it.copy(receivers = list, totalBytesSent = sent) }
+            }
+        ).also { it.start(30_000, false) }
+
+        val svc = Intent(app, StreamingForegroundService::class.java).apply {
+            putExtra(StreamingForegroundService.EXTRA_TITLE, movie.displayName)
+            putExtra(StreamingForegroundService.EXTRA_URL, url)
+        }
+        ContextCompat.startForegroundService(app, svc)
+
+        _state.update {
+            it.copy(
+                isRunning = true,
+                streamUrl = url,
+                qrBitmap = qr,
+                statusMessage = "Streaming live on port $port"
+            )
+        }
+    }
+
+    fun stopServer() {
+        server?.stop()
+        server = null
+        try {
+            app.stopService(Intent(app, StreamingForegroundService::class.java))
+        } catch (_: Exception) {
+            // Safe cleanup if service already stopped
+        }
+        _state.update {
+            it.copy(
+                isRunning = false,
+                receivers = emptyList(),
+                statusMessage = "Server stopped"
+            )
+        }
+    }
+
+    fun disconnectReceiver(id: String) {
+        server?.disconnectReceiver(id)
+    }
+
+    override fun onCleared() {
+        stopServer()
+        super.onCleared()
+    }
+
+    private fun generateToken(): String {
+        val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val rng = SecureRandom()
+        return buildString { repeat(10) { append(chars[rng.nextInt(chars.length)]) } }
+    }
+}</script>
+
+  <script type="text/plain" data-file="MainScreen.kt" data-path="app/src/main/java/com/moviebridge/app/ui/MainScreen.kt">package com.moviebridge.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.moviebridge.app.MovieBridgeUiState
+
+private val BgColor = Color(0xFF101114)
+private val CardColor = Color(0xFF1C1E25)
+private val PrimaryColor = Color(0xFF7C5CFF)
+private val SecondaryColor = Color(0xFF00D4FF)
+
+@Composable
+fun MainScreen(
+    state: MovieBridgeUiState,
+    onPickMovie: () -> Unit,
+    onPickSubtitle: () -> Unit,
+    onStartServer: () -> Unit,
+    onStopServer: () -> Unit,
+    onKickReceiver: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgColor)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("MovieBridge", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(state.statusMessage, color = SecondaryColor, fontSize = 13.sp)
+
+        Card(colors = CardDefaults.cardColors(containerColor = CardColor), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(state.movie?.displayName ?: "No movie selected", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = onPickMovie, colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)) {
+                        Text("Select Movie")
+                    }
+                    OutlinedButton(onClick = onPickSubtitle) {
+                        Text("+ Subtitle", color = Color.White)
+                    }
+                }
+            }
+        }
+
+        if (state.movie != null) {
+            Button(
+                onClick = if (state.isRunning) onStopServer else onStartServer,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (state.isRunning) Color(0xFFEF4444) else PrimaryColor
+                )
+            ) {
+                Text(if (state.isRunning) "Stop Streaming" else "Start Streaming", fontWeight = FontWeight.Bold)
+            }
+        }
+
+        if (state.isRunning && state.qrBitmap != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = CardColor), shape = RoundedCornerShape(16.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Scan QR on Tablet / Laptop", color = Color.White, fontWeight = FontWeight.Bold)
+                    Image(
+                        bitmap = state.qrBitmap.asImageBitmap(),
+                        contentDescription = "MovieBridge Stream QR Code",
+                        modifier = Modifier.size(210.dp).background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp)
+                    )
+                    Text(state.streamUrl, color = SecondaryColor, fontSize = 12.sp)
+                }
+            }
+        }
+
+        if (state.receivers.isNotEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = CardColor), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Connected Devices (${state.receivers.size})", color = Color.White, fontWeight = FontWeight.Bold)
+                    state.receivers.forEach { rx ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("${rx.ip} • ${rx.bytesSent / (1024 * 1024)} MB", color = Color.White, fontSize = 13.sp)
+                            TextButton(onClick = { onKickReceiver(rx.id) }) {
+                                Text("Disconnect", color = Color(0xFFFCA5A5))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}</script>
+
+  <script type="text/plain" data-file="MainActivity.kt" data-path="app/src/main/java/com/moviebridge/app/MainActivity.kt">package com.moviebridge.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moviebridge.app.ui.MainScreen
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val vm: MovieBridgeViewModel = viewModel()
+            val state by vm.state.collectAsState()
+
+            val pickMovie = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) vm.onMovieSelected(uri)
+            }
+            val pickSub = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) vm.onSubtitleSelected(uri)
+            }
+
+            MainScreen(
+                state = state,
+                onPickMovie = { pickMovie.launch(arrayOf("video/*")) },
+                onPickSubtitle = { pickSub.launch(arrayOf("text/vtt", "application/x-subrip", "*/*")) },
+                onStartServer = { vm.startServer() },
+                onStopServer = { vm.stopServer() },
+                onKickReceiver = { vm.disconnectReceiver(it) }
+            )
+        }
+    }
+}</script>
+
+  <script type="text/plain" data-file="themes.xml" data-path="app/src/main/res/values/themes.xml"><resources>
+    <style name="Theme.MovieBridge" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101114</item>
+        <item name="android:statusBarColor">#101114</item>
+    </style>
+</resources></script>
+
+  <script type="text/plain" data-file="strings.xml" data-path="app/src/main/res/values/strings.xml"><resources>
+    <string name="app_name">MovieBridge</string>
+</resources></script>
+
+  <script type="text/plain" data-file="README.md" data-path="README.md"># MovieBridge — Wireless Movie Streaming MVP
+
+Stream a movie stored on your Android phone directly to any browser on your local Wi-Fi or hotspot — no cloud uploads, no file transfers.
+
+## Build APK
+1. Open this folder in Android Studio (JDK 17).
+2. Let Gradle Sync download NanoHTTPD and ZXing.
+3. Run `./gradlew :app:assembleDebug` or click **Run**.
+
+## Testing Checklist
+- Connect phone and tablet/laptop to the same Wi-Fi (or phone Hotspot).
+- Pick an MP4 (H.264/AAC) movie using Storage Access Framework.
+- Tap **Start Streaming** and scan the QR code.
+- Test play, pause, seek bar dragging, volume, fullscreen, and screen-off background playback.
+- Disconnect a receiver from the phone and verify HTTP 403 blocks further playback.
+
+## Troubleshooting
+- **Browser can't open URL:** Turn off VPN, disable router AP/Client isolation, or use Android Hotspot.
+- **No audio on MKV:** Browsers commonly lack AC3/DTS decoding. Remux/convert to MP4 (H.264/AAC).</script>
+
+  <!-- =========================================================================
+       APPLICATION JAVASCRIPT (100% Self-contained, Error-guarded)
+  ========================================================================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+
+      // Show non-fatal runtime errors as a toast instead of blanking out Preview
+      window.addEventListener("error", (ev) => {
+        if (ev && ev.message) showToast("Notice: " + ev.message, "error");
+      });
+
+      function showToast(msg, tone = "") {
+        const wrap = $("toastWrap");
+        if (!wrap) return;
+        const el = document.createElement("div");
+        el.className = "toast" + (tone ? " " + tone : "");
+        el.textContent = String(msg);
+        wrap.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.2s ease";
+          setTimeout(() => el.remove(), 220);
+        }, 2800);
+      }
+
+      function copyText(text) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const ok = document.execCommand("copy");
+          ta.remove();
+          return !!ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function fmtTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) sec = 0;
+        const s = Math.floor(sec);
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+        return `${m}:${String(r).padStart(2, "0")}`;
+      }
+
+      function fmtBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+        const units = ["B", "KB", "MB", "GB"];
+        let v = bytes;
+        let i = 0;
+        while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+        return `${v.toFixed(i >= 2 ? 2 : 0)} ${units[i]}`;
+      }
+
+      function generateToken() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let out = "";
+        for (let i = 0; i < 10; i++) {
+          out += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return out;
+      }
+
+      // =========================================================================
+      // PURE-JS ISO/IEC 18004 QR CODE GENERATOR (Versions 1–5, EC Level L)
+      // =========================================================================
+      const QrGen = (function () {
+        const EXP = new Uint8Array(512);
+        const LOG = new Uint8Array(256);
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          EXP[i] = x;
+          LOG[x] = i;
+          x <<= 1;
+          if (x & 0x100) x ^= 0x11d;
+        }
+        for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+        function gfMul(a, b) {
+          return a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]];
+        }
+
+        function polyMul(a, b) {
+          const out = new Uint8Array(a.length + b.length - 1);
+          for (let i = 0; i < a.length; i++) {
+            for (let j = 0; j < b.length; j++) out[i + j] ^= gfMul(a[i], b[j]);
+          }
+          return out;
+        }
+
+        function rsEc(data, ecCount) {
+          let gen = new Uint8Array([1]);
+          for (let i = 0; i < ecCount; i++) gen = polyMul(gen, new Uint8Array([1, EXP[i]]));
+          const msg = new Uint8Array(data.length + ecCount);
+          msg.set(data, 0);
+          for (let i = 0; i < data.length; i++) {
+            const coef = msg[i];
+            if (coef !== 0) {
+              for (let j = 0; j < gen.length; j++) msg[i + j] ^= gfMul(gen[j], coef);
+            }
+          }
+          return msg.slice(data.length);
+        }
+
+        // Single-block EC Level L specs (Versions 1..5)
+        const SPECS = [
+          { ver: 1, size: 21, data: 19, ec: 7, align: null },
+          { ver: 2, size: 25, data: 34, ec: 10, align: 18 },
+          { ver: 3, size: 29, data: 55, ec: 15, align: 22 },
+          { ver: 4, size: 33, data: 80, ec: 20, align: 26 },
+          { ver: 5, size: 37, data: 108, ec: 26, align: 30 }
+        ];
+
+        function encodeBytes(text) {
+          const bytes = new TextEncoder().encode(text);
+          const spec = SPECS.find((s) => bytes.length + 2 <= s.data) || SPECS[SPECS.length - 1];
+          const maxLen = Math.min(bytes.length, spec.data - 2);
+          const bits = [];
+          const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+          push(0b0100, 4); // Byte mode
+          push(maxLen, 8);
+          for (let i = 0; i < maxLen; i++) push(bytes[i], 8);
+          for (let i = 0; i < 4 && bits.length < spec.data * 8; i++) bits.push(0);
+          while (bits.length % 8 !== 0) bits.push(0);
+          const dataCw = new Uint8Array(spec.data);
+          for (let i = 0; i < bits.length / 8; i++) {
+            let b = 0;
+            for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j];
+            dataCw[i] = b;
+          }
+          const pads = [0xec, 0x11];
+          let p = 0;
+          for (let i = bits.length / 8; i < spec.data; i++) dataCw[i] = pads[p++ & 1];
+          const ecCw = rsEc(dataCw, spec.ec);
+          const all = new Uint8Array(dataCw.length + ecCw.length);
+          all.set(dataCw, 0);
+          all.set(ecCw, dataCw.length);
+          return { spec, codewords: all };
+        }
+
+        function formatBits(mask) {
+          const ec = 0b01; // Level L
+          const data = (ec << 3) | mask;
+          let rem = data << 10;
+          for (let i = 14; i >= 10; i--) {
+            if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
+          }
+          return ((data << 10) | rem) ^ 0x5412;
+        }
+
+        function maskBit(m, r, c) {
+          switch (m) {
+            case 0: return (r + c) % 2 === 0;
+            case 1: return r % 2 === 0;
+            case 2: return c % 3 === 0;
+            case 3: return (r + c) % 3 === 0;
+            case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+            case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+            case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+            default: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+          }
+        }
+
+        function buildMatrix(text) {
+          const { spec, codewords } = encodeBytes(text);
+          const n = spec.size;
+          const mod = Array.from({ length: n }, () => new Int8Array(n).fill(-1));
+          const res = Array.from({ length: n }, () => new Uint8Array(n));
+
+          function setFunc(r, c, v) {
+            if (r >= 0 && r < n && c >= 0 && c < n) {
+              mod[r][c] = v ? 1 : 0;
+              res[r][c] = 1;
+            }
+          }
+
+          function placeFinder(r0, c0) {
+            for (let r = -1; r <= 7; r++) {
+              for (let c = -1; c <= 7; c++) {
+                const inside = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+                const border = inside && (r === 0 || r === 6 || c === 0 || c === 6);
+                const center = inside && r >= 2 && r <= 4 && c >= 2 && c <= 4;
+                setFunc(r0 + r, c0 + c, border || center);
+              }
+            }
+          }
+
+          placeFinder(0, 0);
+          placeFinder(0, n - 7);
+          placeFinder(n - 7, 0);
+
+          if (spec.align !== null) {
+            const a = spec.align;
+            for (let r = -2; r <= 2; r++) {
+              for (let c = -2; c <= 2; c++) {
+                const dark = Math.max(Math.abs(r), Math.abs(c)) !== 1;
+                setFunc(a + r, a + c, dark);
+              }
+            }
+          }
+
+          for (let i = 8; i < n - 8; i++) {
+            setFunc(6, i, i % 2 === 0);
+            setFunc(i, 6, i % 2 === 0);
+          }
+
+          // Reserve format areas + dark module
+          for (let i = 0; i <= 8; i++) {
+            if (!res[8][i]) setFunc(8, i, false);
+            if (!res[i][8]) setFunc(i, 8, false);
+          }
+          for (let i = 0; i < 8; i++) setFunc(8, n - 1 - i, false);
+          for (let i = 0; i < 7; i++) setFunc(n - 1 - i, 8, false);
+          setFunc(n - 8, 8, true);
+
+          // Data zigzag
+          const stream = [];
+          for (let i = 0; i < codewords.length; i++) {
+            for (let b = 7; b >= 0; b--) stream.push((codewords[i] >> b) & 1);
+          }
+          let idx = 0;
+          let up = true;
+          for (let col = n - 1; col >= 1; col -= 2) {
+            if (col === 6) col--;
+            for (let step = 0; step < n; step++) {
+              const r = up ? n - 1 - step : step;
+              for (let off = 0; off < 2; off++) {
+                const c = col - off;
+                if (!res[r][c]) {
+                  mod[r][c] = idx < stream.length ? stream[idx++] : 0;
+                }
+              }
+            }
+            up = !up;
+          }
+
+          // Pick best mask
+          function applyFormat(grid, m) {
+            const fb = formatBits(m);
+            const bit = (i) => (fb >> i) & 1;
+            const c1 = [
+              [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
+              [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]
+            ];
+            for (let i = 0; i < 15; i++) {
+              const v = bit(14 - i);
+              grid[c1[i][0]][c1[i][1]] = v;
+              if (i < 7) grid[n - 1 - i][8] = v;
+              else grid[8][n - 8 + (i - 7)] = v;
+            }
+          }
+
+          function penalty(grid) {
+            let score = 0;
+            for (let r = 0; r < n; r++) {
+              let run = 1;
+              for (let c = 1; c < n; c++) {
+                if (grid[r][c] === grid[r][c - 1]) {
+                  run++;
+                  if (run === 5) score += 3;
+                  else if (run > 5) score += 1;
+                } else run = 1;
+              }
+            }
+            for (let c = 0; c < n; c++) {
+              let run = 1;
+              for (let r = 1; r < n; r++) {
+                if (grid[r][c] === grid[r - 1][c]) {
+                  run++;
+                  if (run === 5) score += 3;
+                  else if (run > 5) score += 1;
+                } else run = 1;
+              }
+            }
+            for (let r = 0; r < n - 1; r++) {
+              for (let c = 0; c < n - 1; c++) {
+                const s = grid[r][c] + grid[r][c + 1] + grid[r + 1][c] + grid[r + 1][c + 1];
+                if (s === 0 || s === 4) score += 3;
+              }
+            }
+            return score;
+          }
+
+          let bestScore = Infinity;
+          let bestGrid = null;
+          for (let m = 0; m < 8; m++) {
+            const g = mod.map((row) => new Int8Array(row));
+            for (let r = 0; r < n; r++) {
+              for (let c = 0; c < n; c++) {
+                if (!res[r][c] && maskBit(m, r, c)) g[r][c] ^= 1;
+              }
+            }
+            applyFormat(g, m);
+            const sc = penalty(g);
+            if (sc < bestScore) { bestScore = sc; bestGrid = g; }
+          }
+          return { size: n, grid: bestGrid };
+        }
+
+        function draw(canvas, text) {
+          if (!canvas) return;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          const { size, grid } = buildMatrix(text);
+          const quiet = 4; // ISO standard 4-module quiet zone
+          const total = size + quiet * 2;
+          const scale = Math.max(4, Math.floor(246 / total));
+          const px = total * scale;
+          canvas.width = px;
+          canvas.height = px;
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, px, px);
+          ctx.fillStyle = "#101114";
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              if (grid[r][c]) {
+                ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+              }
+            }
+          }
+        }
+
+        return { draw };
+      })();
+
+      // =========================================================================
+      // PURE-JS OFFLINE ZIP EXPORTER (CRC32 + Store Method 0)
+      // =========================================================================
+      const ZipWriter = (function () {
+        const crcTable = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+          crcTable[i] = c >>> 0;
+        }
+        function crc32(bytes) {
+          let c = 0xffffffff;
+          for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+          return (c ^ 0xffffffff) >>> 0;
+        }
+        function build(files) {
+          const enc = new TextEncoder();
+          const locals = [];
+          const centrals = [];
+          let offset = 0;
+          files.forEach((f) => {
+            const name = enc.encode(f.path);
+            const data = enc.encode(f.content);
+            const crc = crc32(data);
+            const lh = new ArrayBuffer(30 + name.length);
+            const lv = new DataView(lh);
+            lv.setUint32(0, 0x04034b50, true);
+            lv.setUint16(4, 20, true);
+            lv.setUint16(6, 0x0800, true); // UTF-8
+            lv.setUint16(8, 0, true);
+            lv.setUint16(10, 0, true);
+            lv.setUint16(12, 0, true);
+            lv.setUint32(14, crc, true);
+            lv.setUint32(18, data.length, true);
+            lv.setUint32(22, data.length, true);
+            lv.setUint16(26, name.length, true);
+            lv.setUint16(28, 0, true);
+            new Uint8Array(lh, 30).set(name);
+            locals.push(new Uint8Array(lh), data);
+
+            const ch = new ArrayBuffer(46 + name.length);
+            const cv = new DataView(ch);
+            cv.setUint32(0, 0x02014b50, true);
+            cv.setUint16(4, 20, true);
+            cv.setUint16(6, 20, true);
+            cv.setUint16(8, 0x0800, true);
+            cv.setUint16(10, 0, true);
+            cv.setUint16(12, 0, true);
+            cv.setUint16(14, 0, true);
+            cv.setUint32(16, crc, true);
+            cv.setUint32(20, data.length, true);
+            cv.setUint32(24, data.length, true);
+            cv.setUint16(28, name.length, true);
+            cv.setUint16(30, 0, true);
+            cv.setUint16(32, 0, true);
+            cv.setUint16(34, 0, true);
+            cv.setUint16(36, 0, true);
+            cv.setUint32(38, 0, true);
+            cv.setUint32(42, offset, true);
+            new Uint8Array(ch, 46).set(name);
+            centrals.push(new Uint8Array(ch));
+            offset += lh.byteLength + data.length;
+          });
+          const cdSize = centrals.reduce((s, a) => s + a.byteLength, 0);
+          const eocd = new ArrayBuffer(22);
+          const ev = new DataView(eocd);
+          ev.setUint32(0, 0x06054b50, true);
+          ev.setUint16(4, 0, true);
+          ev.setUint16(6, 0, true);
+          ev.setUint16(8, files.length, true);
+          ev.setUint16(10, files.length, true);
+          ev.setUint32(12, cdSize, true);
+          ev.setUint32(16, offset, true);
+          ev.setUint16(20, 0, true);
+          return new Blob([...locals, ...centrals, new Uint8Array(eocd)], { type: "application/zip" });
+        }
+        return { build };
+      })();
+
+      // =========================================================================
+      // STATE & DEMO SUBTITLES
+      // =========================================================================
+      const DEMO_CUES = [
+        { start: 0.5, end: 5.5, text: "MovieBridge streams directly over your local Wi-Fi or Hotspot." },
+        { start: 6.0, end: 11.5, text: "Your movie stays safely on the Android phone — zero cloud uploads." },
+        { start: 12.0, end: 17.5, text: "Drag the timeline bar to test instant HTTP 206 Partial Content seeking." },
+        { start: 18.0, end: 24.5, text: "Supports play, pause, speed control, subtitles, PiP and fullscreen." },
+        { start: 25.0, end: 32.0, text: "Open the Share tab to scan the live QR code or manage connected devices." }
+      ];
+
+      const state = {
+        mode: "empty", // "empty" | "demo" | "file"
+        movieName: "Interstellar_Trailer_Demo.mp4",
+        movieMime: "video/mp4",
+        movieSize: 1975684956,
+        movieObjectUrl: null,
+        demoDuration: 138,
+        demoCurrent: 0,
+        demoPlaying: false,
+        demoSpeed: 1,
+        demoDirty: true,
+        subEnabled: true,
+        hasUserSub: false,
+        subName: "",
+        subCues: [],
+        subSizeRem: 1.0,
+        serverRunning: true,
+        wifiDropped: false,
+        wifiTimer: 0,
+        ip: "192.168.1.42",
+        port: 8080,
+        token: generateToken(),
+        chunksServed: 42,
+        totalBytesSent: 186 * 1024 * 1024,
+        bitrateHistory: [11.2, 13.4, 15.1, 14.0, 16.5, 13.9, 14.8, 15.4, 14.2, 16.1, 13.5, 14.6],
+        receivers: [
+          { id: "rx-ipad", label: "iPad Air • Safari", ip: "192.168.1.58", status: "Watching", mb: 112 },
+          { id: "rx-mac", label: "Laptop • Chrome", ip: "192.168.1.73", status: "Paused", mb: 74 }
+        ],
+        lastSeekLogTs: 0,
+        lastUiSyncTs: 0,
+        pendingSeekSec: null,
+        pendingSeekLogForce: false,
+        seekRafId: 0,
+        resizeRafId: 0,
+        copyBtnTimer: 0,
+        hideCtrlTimer: 0,
+        isBuffering: false
+      };
+
+      const videoEl = $("videoEl");
+      const demoCanvas = $("demoCanvas");
+      const playerStage = $("playerStage");
+      const bitrateChart = $("bitrateChart");
+
+      function getStreamUrl() {
+        return `http://${state.ip}:${state.port}/?token=${state.token}`;
+      }
+
+      function getDuration() {
+        if (state.mode === "file") return Number.isFinite(videoEl.duration) ? videoEl.duration : 0;
+        if (state.mode === "demo") return state.demoDuration;
+        return 0;
+      }
+
+      function getCurrentSec() {
+        if (state.mode === "file") return Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : 0;
+        if (state.mode === "demo") return state.demoCurrent;
+        return 0;
+      }
+
+      function isPlaying() {
+        return state.mode === "file" ? !videoEl.paused : state.mode === "demo" ? state.demoPlaying : false;
+      }
+
+      function setPlaybackHealth(label, tone = "green") {
+        const el = $("playbackHealthPill");
+        if (!el) return;
+        el.className = "pill " + tone;
+        el.textContent = label;
+      }
+
+      function addHttpLog(status, method, path, rangeStr, note) {
+        const term = $("httpLogTerminal");
+        if (!term) return;
+        const row = document.createElement("div");
+        row.className = "log-entry";
+
+        const time = document.createElement("span");
+        time.className = "log-time";
+        const now = new Date();
+        time.textContent = now.toTimeString().slice(0, 8);
+
+        const st = document.createElement("span");
+        st.className = "log-status-" + status;
+        st.textContent = String(status);
+
+        const msg = document.createElement("span");
+        msg.textContent = `${method} ${path} • Range: ${rangeStr}${note ? " (" + note + ")" : ""}`;
+
+        row.append(time, st, msg);
+        term.prepend(row);
+        while (term.children.length > 40) term.lastElementChild.remove();
+      }
+
+      function emitSeekRangeLog(sec, totalDur, force = false) {
+        if (
+          !state.serverRunning ||
+          !Number.isFinite(sec) ||
+          !Number.isFinite(totalDur) ||
+          totalDur <= 0 ||
+          !Number.isFinite(state.movieSize) ||
+          state.movieSize <= 0
+        ) return;
+        const now = performance.now();
+        if (!force && now - state.lastSeekLogTs < 400) return;
+        state.lastSeekLogTs = now;
+        const safeSize = Math.floor(state.movieSize);
+        const ratio = Math.max(0, Math.min(0.999, sec / totalDur));
+        const start = Math.min(safeSize - 1, Math.max(0, Math.floor(safeSize * ratio)));
+        const chunk = Math.max(1, Math.min(16 * 1024 * 1024, safeSize - start));
+        const end = start + chunk - 1;
+        state.chunksServed++;
+        state.totalBytesSent += Math.max(1, Math.floor(chunk * 0.25));
+        addHttpLog(206, "GET", "/stream?token=••••", `bytes=${start}-${end}/${safeSize}`, "Accept-Ranges: bytes");
+        updateTelemetryUI();
+      }
+
+      // =========================================================================
+      // TABS & COLLAPSIBLES
+      // =========================================================================
+      function switchTab(name) {
+        document.querySelectorAll(".nav-tab").forEach((btn) => {
+          const active = btn.dataset.tab === name;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-selected", String(active));
+        });
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("active", panel.id === "tab-" + name);
+        });
+        if (name === "sender") {
+          QrGen.draw($("qrCanvas"), getStreamUrl());
+          if ($("techDetailsBox").classList.contains("open")) {
+            requestAnimationFrame(resizeAndDrawChart);
+          }
+        }
+        if (name === "receiver") state.demoDirty = true;
+      }
+
+      document.querySelectorAll(".nav-tab").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      $("btnToggleDetails").addEventListener("click", () => {
+        const open = $("playerDetailsCard").classList.toggle("open");
+        $("btnToggleDetails").textContent = open ? "Less ▴" : "More ▾";
+        $("btnToggleDetails").setAttribute("aria-expanded", String(open));
+      });
+
+      $("btnToggleTech").addEventListener("click", () => {
+        const open = $("techDetailsBox").classList.toggle("open");
+        $("btnToggleTech").textContent = open ? "Hide ▴" : "Show ▾";
+        $("btnToggleTech").setAttribute("aria-expanded", String(open));
+        if (open) requestAnimationFrame(resizeAndDrawChart);
+      });
+
+      $("btnToggleGuide").addEventListener("click", () => {
+        const open = $("buildGuideBox").classList.toggle("open");
+        $("btnToggleGuide").textContent = open ? "Hide Guide ▴" : "Build Guide ▾";
+        $("btnToggleGuide").setAttribute("aria-expanded", String(open));
+      });
+
+      // =========================================================================
+      // CODEC COMPATIBILITY CHECK
+      // =========================================================================
+      function renderCodecMatrix() {
+        const box = $("codecMatrix");
+        if (!box) return;
+        const probes = [
+          { label: "MP4 (H.264 / AAC)", mime: 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"' },
+          { label: "MP4 (HEVC / H.265)", mime: 'video/mp4; codecs="hev1.1.6.L93.B0"' },
+          { label: "WebM (VP9 / Opus)", mime: 'video/webm; codecs="vp9, opus"' },
+          { label: "WebM (AV1)", mime: 'video/webm; codecs="av01.0.05M.08"' },
+          { label: "MKV (Matroska)", mime: "video/x-matroska" },
+          { label: "Ogg (Theora)", mime: 'video/ogg; codecs="theora"' }
+        ];
+        box.textContent = "";
+        probes.forEach((p) => {
+          const res = videoEl.canPlayType(p.mime);
+          const row = document.createElement("div");
+          row.className = "codec-row";
+          const lbl = document.createElement("span");
+          lbl.textContent = p.label;
+          const pill = document.createElement("span");
+          if (res === "probably") { pill.className = "pill green"; pill.textContent = "Supported"; }
+          else if (res === "maybe") { pill.className = "pill amber"; pill.textContent = "Maybe"; }
+          else { pill.className = "pill red"; pill.textContent = "No"; }
+          row.append(lbl, pill);
+          box.appendChild(row);
+        });
+      }
+
+      // =========================================================================
+      // METADATA, FILE PICKING & SUBTITLES
+      // =========================================================================
+      function syncMetadataUI() {
+        const ext = (state.movieName.split(".").pop() || "MP4").toUpperCase().slice(0, 6);
+        $("movieTitleDisplay").textContent = state.movieName;
+        $("statFileName").textContent = state.movieName;
+        $("statMime").textContent = state.movieMime;
+        $("statSize").textContent = fmtBytes(state.movieSize);
+        $("statTokenMasked").textContent = state.token.slice(0, 4) + "••••";
+        $("phoneFileExt").textContent = ext;
+        $("phoneMovieName").textContent = state.movieName;
+        $("phoneMovieMeta").textContent = `${fmtBytes(state.movieSize)} • Never uploaded`;
+        $("movieMetaSub").textContent = state.mode === "file"
+          ? `Local file (${fmtBytes(state.movieSize)}) • Streaming directly without upload`
+          : state.mode === "demo"
+            ? "Interactive demo stream • Drag timeline to test HTTP 206 seeking"
+            : "Ready to stream directly from Android • Zero cloud upload";
+      }
+
+      function parseSrtOrVtt(raw) {
+        const clean = raw.replace(/\r/g, "").replace(/^WEBVTT[^\n]*\n+/, "");
+        const blocks = clean.trim().split(/\n{2,}/);
+        const cues = [];
+        const toSec = (t) => {
+          const p = t.trim().replace(",", ".").split(":").map(Number);
+          if (p.some((n) => !Number.isFinite(n))) return NaN;
+          if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+          if (p.length === 2) return p[0] * 60 + p[1];
+          return NaN;
+        };
+        blocks.forEach((b) => {
+          const lines = b.split("\n").filter(Boolean);
+          const ti = lines.findIndex((l) => l.includes("-->"));
+          if (ti < 0) return;
+          const [a, c] = lines[ti].split("-->");
+          const s = toSec(a);
+          const e = toSec((c || "").trim().split(/\s+/)[0]);
+          const txt = lines.slice(ti + 1).join("\n").trim();
+          if (Number.isFinite(s) && Number.isFinite(e) && e > s && txt) cues.push({ start: s, end: e, text: txt });
+        });
+        return cues;
+      }
+
+      function openMoviePicker() { $("movieInput").click(); }
+      function openSubPicker() { $("subInput").click(); }
+
+      ["btnPickMovieEmpty", "btnPickMovieBar", "btnPhonePickMovie"].forEach((id) => $(id).addEventListener("click", openMoviePicker));
+      ["btnPickSubBar", "btnPhonePickSub"].forEach((id) => $(id).addEventListener("click", openSubPicker));
+
+      $("movieInput").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (state.seekRafId) { cancelAnimationFrame(state.seekRafId); state.seekRafId = 0; }
+        state.pendingSeekSec = null;
+        state.demoPlaying = false;
+        if (state.movieObjectUrl) URL.revokeObjectURL(state.movieObjectUrl);
+
+        state.mode = "file";
+        state.movieObjectUrl = URL.createObjectURL(file);
+        state.movieName = file.name;
+        state.movieSize = file.size;
+        state.movieMime = file.type || (file.name.toLowerCase().endsWith(".mkv") ? "video/x-matroska" : "video/mp4");
+        if (!state.hasUserSub) {
+          state.subCues = [];
+          state.subName = "";
+          $("subStatusPill").textContent = "Sub: None";
+        }
+
+        $("playerEmpty").style.display = "none";
+        demoCanvas.style.display = "none";
+        videoEl.style.display = "block";
+        $("playerStateOverlay").classList.remove("visible");
+
+        setPlaybackHealth("Loading...", "cyan");
+        videoEl.src = state.movieObjectUrl;
+        videoEl.playbackRate = parseFloat($("speedSelect").value) || 1;
+        videoEl.load();
+
+        const banner = $("codecBanner");
+        const can = videoEl.canPlayType(state.movieMime);
+        if (can === "" && !file.name.toLowerCase().endsWith(".mp4")) {
+          banner.classList.add("visible");
+          $("codecBannerText").textContent = `Heads up: "${file.name}" (${state.movieMime}) may not decode in this browser. MP4 (H.264/AAC) works best.`;
+        } else {
+          banner.classList.remove("visible");
+        }
+
+        syncMetadataUI();
+        switchTab("receiver");
+        addHttpLog(200, "GET", "/?token=••••", `0-${Math.min(file.size - 1, 65535)}/${file.size}`, file.name);
+        videoEl.play().catch(() => { setPlaybackHealth("Ready", "green"); syncPlayerUi(); });
+        showToast(`Loaded "${file.name}" locally!`, "success");
+        e.target.value = "";
+      });
+
+      $("subInput").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const cues = parseSrtOrVtt(String(reader.result || ""));
+          if (!cues.length) {
+            showToast("Could not read subtitles. Use valid .srt or .vtt format.", "error");
+            return;
+          }
+          state.hasUserSub = true;
+          state.subCues = cues;
+          state.subName = file.name;
+          state.subEnabled = true;
+          $("btnSubToggle").classList.add("active");
+          $("subStatusPill").textContent = `Sub: ${cues.length} cues`;
+          syncPlayerUi();
+          showToast(`Subtitles loaded (${cues.length} lines)`, "success");
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      });
+
+      function startDemo() {
+        if (state.seekRafId) { cancelAnimationFrame(state.seekRafId); state.seekRafId = 0; }
+        state.pendingSeekSec = null;
+        state.isBuffering = false;
+        videoEl.pause();
+        if (state.movieObjectUrl) {
+          URL.revokeObjectURL(state.movieObjectUrl);
+          state.movieObjectUrl = null;
+        }
+        videoEl.removeAttribute("src");
+        videoEl.load();
+
+        if (!state.serverRunning) {
+          state.serverRunning = true;
+          updateServerUI();
+        }
+        state.mode = "demo";
+        state.movieName = "Interstellar_Trailer_Demo.mp4";
+        state.movieMime = "video/mp4";
+        state.movieSize = 1975684956;
+        state.demoCurrent = 0;
+        state.demoPlaying = true;
+        state.demoDirty = true;
+        state.demoSpeed = parseFloat($("speedSelect").value) || 1;
+        if (!state.hasUserSub) {
+          state.subCues = DEMO_CUES;
+          state.subName = "Demo_EN.vtt";
+          $("subStatusPill").textContent = "Sub: Demo";
+        }
+        $("playerEmpty").style.display = "none";
+        videoEl.style.display = "none";
+        demoCanvas.style.display = "block";
+        $("codecBanner").classList.remove("visible");
+        $("playerStateOverlay").classList.remove("visible");
+        setPlaybackHealth("Playing", "green");
+        syncMetadataUI();
+        syncPlayerUi();
+        drawDemoFrame(0);
+        emitSeekRangeLog(0, state.demoDuration, true);
+        showToast("Demo started! Drag the timeline bar to jump.", "success");
+      }
+
+      $("btnLaunchDemo").addEventListener("click", startDemo);
+      $("btnDemoBar").addEventListener("click", startDemo);
+
+      // =========================================================================
+      // PLAYER CONTROLS, SCRUBBING & SHORTCUTS
+      // =========================================================================
+      function syncPlayerUi() {
+        const cur = getCurrentSec();
+        const dur = getDuration();
+        const pct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
+        $("seekProgress").style.width = pct + "%";
+        $("seekThumb").style.left = pct + "%";
+        $("timeReadout").textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
+
+        let bufAhead = 0;
+        let bufPct = 0;
+        if (state.mode === "file" && dur > 0 && videoEl.buffered.length > 0) {
+          const end = videoEl.buffered.end(videoEl.buffered.length - 1);
+          bufAhead = Math.max(0, end - cur);
+          bufPct = Math.min(100, (end / dur) * 100);
+        } else if (state.mode === "demo" && dur > 0) {
+          bufAhead = Math.min(18, dur - cur);
+          bufPct = Math.min(100, ((cur + bufAhead) / dur) * 100);
+        }
+        $("seekBuffer").style.width = bufPct + "%";
+        $("statBuffered").textContent = bufAhead.toFixed(1) + " s";
+
+        const playing = isPlaying();
+        $("iconPlay").style.display = playing ? "none" : "block";
+        $("iconPause").style.display = playing ? "block" : "none";
+
+        const subLayer = $("subtitleLayer");
+        if (state.subEnabled && state.subCues.length && state.mode !== "empty") {
+          const active = state.subCues.find((c) => cur >= c.start && cur <= c.end);
+          if (active) {
+            const cue = document.createElement("span");
+            cue.className = "subtitle-cue";
+            cue.style.fontSize = state.subSizeRem + "rem";
+            cue.textContent = active.text;
+            subLayer.replaceChildren(cue);
+          } else {
+            subLayer.textContent = "";
+          }
+        } else {
+          subLayer.textContent = "";
+        }
+      }
+
+      function wakeControls() {
+        playerStage.classList.remove("controls-hidden");
+        clearTimeout(state.hideCtrlTimer);
+        if (isPlaying()) {
+          state.hideCtrlTimer = setTimeout(() => {
+            if (isPlaying()) playerStage.classList.add("controls-hidden");
+          }, 3000);
+        }
+      }
+      playerStage.addEventListener("mousemove", wakeControls);
+      playerStage.addEventListener("touchstart", wakeControls, { passive: true });
+
+      function togglePlay() {
+        if (state.mode === "empty") { startDemo(); return; }
+        if (!state.serverRunning && state.mode === "demo") {
+          showToast("Server is paused — tap Start Sharing in Share tab.", "error");
+          return;
+        }
+        if (state.mode === "file") {
+          if (videoEl.paused) videoEl.play().catch(() => {});
+          else videoEl.pause();
+        } else {
+          state.demoPlaying = !state.demoPlaying;
+          state.demoDirty = true;
+          setPlaybackHealth(state.demoPlaying ? "Playing" : "Paused", state.demoPlaying ? "green" : "purple");
+          syncPlayerUi();
+        }
+        wakeControls();
+      }
+
+      function seekTo(sec, forceLog = false) {
+        const dur = getDuration();
+        if (!Number.isFinite(sec) || !Number.isFinite(dur) || dur <= 0 || state.mode === "empty") return;
+        const target = Math.max(0, Math.min(dur, sec));
+        if (state.mode === "file") {
+          if (forceLog || Math.abs((videoEl.currentTime || 0) - target) >= 0.05) {
+            videoEl.currentTime = target;
+          }
+        } else {
+          state.demoCurrent = target;
+          state.demoDirty = true;
+          if (!state.demoPlaying) drawDemoFrame(state.demoCurrent);
+        }
+        emitSeekRangeLog(target, dur, forceLog);
+        syncPlayerUi();
+      }
+
+      function scheduleSeek(sec, forceLog = false) {
+        state.pendingSeekSec = sec;
+        state.pendingSeekLogForce = state.pendingSeekLogForce || forceLog;
+        if (!state.seekRafId) {
+          state.seekRafId = requestAnimationFrame(() => {
+            state.seekRafId = 0;
+            if (state.pendingSeekSec !== null) {
+              const target = state.pendingSeekSec;
+              const logForce = state.pendingSeekLogForce;
+              state.pendingSeekSec = null;
+              state.pendingSeekLogForce = false;
+              seekTo(target, logForce);
+            }
+          });
+        }
+      }
+
+      $("btnPlayPause").addEventListener("click", togglePlay);
+      videoEl.addEventListener("click", togglePlay);
+      demoCanvas.addEventListener("click", togglePlay);
+      $("btnBack10").addEventListener("click", () => seekTo(getCurrentSec() - 10, true));
+      $("btnFwd10").addEventListener("click", () => seekTo(getCurrentSec() + 10, true));
+
+      function syncMuteUi() {
+        const muted = videoEl.muted || videoEl.volume === 0;
+        $("iconVol").style.display = muted ? "none" : "block";
+        $("iconMuted").style.display = muted ? "block" : "none";
+        $("btnMute").classList.toggle("active", muted);
+      }
+
+      $("btnMute").addEventListener("click", () => {
+        videoEl.muted = !videoEl.muted;
+        syncMuteUi();
+      });
+
+      $("volSlider").addEventListener("input", (e) => {
+        const raw = parseFloat(e.target.value);
+        const val = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 1;
+        videoEl.volume = val;
+        videoEl.muted = val === 0;
+        syncMuteUi();
+      });
+
+      $("speedSelect").addEventListener("change", (e) => {
+        const raw = parseFloat(e.target.value);
+        const spd = Number.isFinite(raw) ? Math.max(0.25, Math.min(4, raw)) : 1;
+        videoEl.playbackRate = spd;
+        state.demoSpeed = spd;
+        showToast(`Speed: ${spd}x`);
+      });
+
+      $("btnSubToggle").addEventListener("click", () => {
+        state.subEnabled = !state.subEnabled;
+        $("btnSubToggle").classList.toggle("active", state.subEnabled);
+        syncPlayerUi();
+        showToast(state.subEnabled ? "Subtitles On" : "Subtitles Off");
+      });
+      $("btnSubSmaller").addEventListener("click", () => {
+        state.subSizeRem = Math.max(0.75, +(state.subSizeRem - 0.1).toFixed(2));
+        syncPlayerUi();
+      });
+      $("btnSubLarger").addEventListener("click", () => {
+        state.subSizeRem = Math.min(1.6, +(state.subSizeRem + 0.1).toFixed(2));
+        syncPlayerUi();
+      });
+
+      $("btnPip").addEventListener("click", async () => {
+        if (state.mode === "file" && document.pictureInPictureEnabled) {
+          try {
+            if (document.pictureInPictureElement) await document.exitPictureInPicture();
+            else await videoEl.requestPictureInPicture();
+          } catch (_) {
+            showToast("Picture-in-Picture is unavailable for this clip.");
+          }
+        } else {
+          showToast("Pick a real MP4/WebM file to use Picture-in-Picture.");
+        }
+      });
+
+      $("btnFullscreen").addEventListener("click", () => {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else if (playerStage.requestFullscreen) playerStage.requestFullscreen().catch(() => {});
+        else if (videoEl.webkitEnterFullscreen) videoEl.webkitEnterFullscreen();
+      });
+
+      // Mouse & Touch Scrubbing (rAF-coalesced)
+      const seekWrap = $("seekWrap");
+      let isSeeking = false;
+      function getSeekPct(clientX) {
+        const r = seekWrap.getBoundingClientRect();
+        return Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
+      }
+      function previewSeek(clientX) {
+        const dur = getDuration();
+        if (!Number.isFinite(dur) || dur <= 0 || state.mode === "empty") return 0;
+        const pct = getSeekPct(clientX);
+        const tt = $("seekTooltip");
+        tt.style.display = "block";
+        tt.style.left = pct * 100 + "%";
+        tt.textContent = fmtTime(pct * dur);
+        return pct;
+      }
+      function endScrub() {
+        if (!isSeeking) return;
+        isSeeking = false;
+        if (state.seekRafId) { cancelAnimationFrame(state.seekRafId); state.seekRafId = 0; }
+        if (state.pendingSeekSec !== null) {
+          const finalTarget = state.pendingSeekSec;
+          state.pendingSeekSec = null;
+          state.pendingSeekLogForce = false;
+          seekTo(finalTarget, true);
+        } else if (state.mode !== "empty") {
+          emitSeekRangeLog(getCurrentSec(), getDuration(), true);
+        }
+        $("seekTooltip").style.display = "none";
+      }
+
+      seekWrap.addEventListener("mousedown", (e) => {
+        const dur = getDuration();
+        if (!Number.isFinite(dur) || dur <= 0 || state.mode === "empty") return;
+        isSeeking = true;
+        seekTo(previewSeek(e.clientX) * dur, true);
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!isSeeking) return;
+        const dur = getDuration();
+        if (Number.isFinite(dur) && dur > 0) scheduleSeek(previewSeek(e.clientX) * dur, false);
+      });
+      window.addEventListener("mouseup", endScrub);
+      window.addEventListener("blur", endScrub);
+      seekWrap.addEventListener("mousemove", (e) => previewSeek(e.clientX));
+      seekWrap.addEventListener("mouseleave", () => { if (!isSeeking) $("seekTooltip").style.display = "none"; });
+      seekWrap.addEventListener("touchstart", (e) => {
+        const dur = getDuration();
+        if (!e.touches.length || !Number.isFinite(dur) || dur <= 0 || state.mode === "empty") return;
+        isSeeking = true;
+        seekTo(previewSeek(e.touches[0].clientX) * dur, true);
+      }, { passive: true });
+      seekWrap.addEventListener("touchmove", (e) => {
+        const dur = getDuration();
+        if (!isSeeking || !e.touches.length || !Number.isFinite(dur) || dur <= 0) return;
+        if (e.cancelable) e.preventDefault();
+        scheduleSeek(previewSeek(e.touches[0].clientX) * dur, false);
+      }, { passive: false });
+      seekWrap.addEventListener("touchend", endScrub);
+      seekWrap.addEventListener("touchcancel", endScrub);
+
+      // HTML5 Video Events
+      videoEl.addEventListener("loadstart", () => { if (state.mode === "file") setPlaybackHealth("Loading...", "cyan"); });
+      videoEl.addEventListener("canplay", () => {
+        state.isBuffering = false;
+        if (state.mode === "file") setPlaybackHealth(videoEl.paused ? "Ready" : "Playing", "green");
+      });
+      videoEl.addEventListener("waiting", () => {
+        state.isBuffering = true;
+        if (state.mode === "file") setPlaybackHealth("Buffering...", "amber");
+      });
+      videoEl.addEventListener("stalled", () => {
+        if (state.mode === "file" && !videoEl.paused) setPlaybackHealth("Slow Buffer", "amber");
+      });
+      videoEl.addEventListener("seeking", () => { if (state.mode === "file") setPlaybackHealth("Seeking...", "cyan"); });
+      videoEl.addEventListener("seeked", () => {
+        state.isBuffering = false;
+        if (state.mode === "file") setPlaybackHealth(videoEl.paused ? "Paused" : "Playing", videoEl.paused ? "purple" : "green");
+      });
+      videoEl.addEventListener("playing", () => {
+        state.isBuffering = false;
+        setPlaybackHealth("Playing", "green");
+        syncPlayerUi();
+      });
+      videoEl.addEventListener("play", syncPlayerUi);
+      videoEl.addEventListener("pause", () => {
+        if (state.mode === "file") setPlaybackHealth("Paused", "purple");
+        syncPlayerUi();
+        wakeControls();
+      });
+      videoEl.addEventListener("ended", () => {
+        if (state.mode === "file") setPlaybackHealth("Finished", "cyan");
+        syncPlayerUi();
+        wakeControls();
+      });
+      videoEl.addEventListener("volumechange", () => {
+        $("volSlider").value = String(videoEl.muted ? 0 : videoEl.volume);
+        syncMuteUi();
+      });
+      videoEl.addEventListener("ratechange", () => {
+        const sel = $("speedSelect");
+        const val = String(videoEl.playbackRate);
+        if ([...sel.options].some((o) => o.value === val)) sel.value = val;
+      });
+      videoEl.addEventListener("timeupdate", syncPlayerUi);
+      videoEl.addEventListener("error", () => {
+        if (state.mode !== "file") return;
+        state.isBuffering = false;
+        setPlaybackHealth("Codec Error", "red");
+        const code = videoEl.error ? videoEl.error.code : 0;
+        const msgs = {
+          1: "Playback aborted before loading finished. Please pick the file again.",
+          2: "Read or network interruption stopped playback. Please retry.",
+          3: "Corrupted file or unsupported audio/video track for this browser.",
+          4: "This browser could not decode this format. Try MP4 (H.264/AAC)."
+        };
+        $("codecBanner").classList.add("visible");
+        $("codecBannerText").textContent = msgs[code] || msgs[4];
+      });
+
+      // Keyboard Shortcuts
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { $("helpModal")?.classList.remove("open"); return; }
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "select" || tag === "textarea") return;
+        if (!$("tab-receiver").classList.contains("active")) return;
+        if (e.code === "Space" || e.key.toLowerCase() === "k") { e.preventDefault(); togglePlay(); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); seekTo(getCurrentSec() - 10, true); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); seekTo(getCurrentSec() + 10, true); }
+        else if (e.key.toLowerCase() === "m") { $("btnMute").click(); }
+        else if (e.key.toLowerCase() === "f") { $("btnFullscreen").click(); }
+        else if (e.key.toLowerCase() === "c") { $("btnSubToggle").click(); }
+      });
+
+      // Wi-Fi Drop / Reconnect Simulation
+      $("btnSimDrop").addEventListener("click", () => {
+        if (!state.serverRunning) {
+          showToast("Start sharing first to test Wi-Fi reconnect.");
+          return;
+        }
+        state.wifiDropped = true;
+        $("playerStateOverlay").classList.add("visible");
+        $("overlayTitle").textContent = "Wi-Fi Signal Interrupted";
+        $("overlaySub").textContent = "Attempting automatic reconnect to phone server...";
+        updateServerUI();
+        clearTimeout(state.wifiTimer);
+        state.wifiTimer = setTimeout(() => {
+          if (state.serverRunning && state.wifiDropped) {
+            state.wifiDropped = false;
+            updateServerUI();
+            showToast("Reconnected to phone!", "success");
+          }
+        }, 3500);
+      });
+
+      $("btnRetryConn").addEventListener("click", () => {
+        clearTimeout(state.wifiTimer);
+        state.wifiDropped = false;
+        if (!state.serverRunning) state.serverRunning = true;
+        updateServerUI();
+        showToast("Connected to phone!", "success");
+      });
+
+      // =========================================================================
+      // SENDER SERVER, QR, DEVICES & TELEMETRY
+      // =========================================================================
+      function updateServerUI() {
+        const on = state.serverRunning;
+        $("globalStatusDot").className = "dot " + (on ? (state.wifiDropped ? "warn" : "live") : "off");
+        $("globalStatusText").textContent = on ? (state.wifiDropped ? "Reconnecting" : "Live") : "Paused";
+        $("phoneServerBadge").className = "pill " + (on ? "green" : "red");
+        $("phoneServerBadge").textContent = on ? `Live :${state.port}` : "Stopped";
+        const toggleBtn = $("btnToggleServer");
+        toggleBtn.className = "btn btn-sm " + (on ? "btn-danger" : "btn-primary");
+        toggleBtn.textContent = on ? "Stop Sharing" : "Start Sharing";
+        toggleBtn.setAttribute("aria-pressed", String(on));
+        $("btnCopyUrl").setAttribute("aria-disabled", String(!on));
+        const notif = $("phoneFgNotif");
+        notif.classList.toggle("paused", !on);
+        $("phoneNotifLabel").textContent = on
+          ? "Background On • Screen can stay off"
+          : "Sharing Paused • Tap Start Sharing";
+        $("qrBox").style.opacity = on ? "1" : "0.4";
+        $("qrBox").classList.toggle("paused", !on);
+        $("qrPausedBadge").style.display = on ? "none" : "flex";
+        $("chartStatusPill").textContent = on ? "Live" : "Paused";
+        $("serverUrlText").textContent = getStreamUrl();
+
+        const setConnPill = (pillClass, dotClass, label) => {
+          const pill = $("connPill");
+          pill.className = "pill " + pillClass;
+          const dot = document.createElement("span");
+          dot.className = "dot " + dotClass;
+          pill.replaceChildren(dot, document.createTextNode(" " + label));
+        };
+        if (!on) {
+          setConnPill("red", "off", "Stopped");
+          if (state.mode === "demo") setPlaybackHealth("Server Stopped", "red");
+        } else if (!state.wifiDropped) {
+          setConnPill("green", "live", "Connected");
+          $("playerStateOverlay").classList.remove("visible");
+        } else {
+          setConnPill("amber", "warn", "Reconnecting");
+        }
+
+        QrGen.draw($("qrCanvas"), getStreamUrl());
+        updateTelemetryUI();
+        renderReceivers();
+      }
+
+      function updateTelemetryUI() {
+        const lastMbps = state.serverRunning
+          ? state.bitrateHistory[state.bitrateHistory.length - 1]
+          : 0;
+        $("kpiBitrate").textContent = lastMbps.toFixed(1) + " Mbps";
+        $("kpiReceivers").textContent = `${state.receivers.length} / 5`;
+        $("kpiTotalMb").textContent = Math.round(state.totalBytesSent / (1024 * 1024)) + " MB";
+        $("kpiChunks").textContent = String(state.chunksServed);
+        $("phoneNotifCount").textContent = `${state.receivers.length} device${state.receivers.length === 1 ? "" : "s"}`;
+      }
+
+      function renderReceivers() {
+        const list = $("receiversList");
+        list.textContent = "";
+        if (!state.receivers.length) {
+          const empty = document.createElement("div");
+          empty.style.cssText = "text-align:center;color:var(--text-muted);font-size:0.85rem;padding:18px 8px;background:var(--bg);border-radius:12px;border:1px dashed var(--border);";
+          empty.textContent = "No devices connected yet. Scan the QR code or tap + Test Device.";
+          list.appendChild(empty);
+          return;
+        }
+        state.receivers.forEach((rx) => {
+          const row = document.createElement("div");
+          row.className = "receiver-row";
+
+          const info = document.createElement("div");
+          info.className = "receiver-info";
+
+          const icon = document.createElement("div");
+          icon.className = "device-icon";
+          icon.textContent = "📺";
+
+          const meta = document.createElement("div");
+          meta.style.minWidth = "0";
+          const title = document.createElement("div");
+          title.style.cssText = "font-size:0.88rem;font-weight:700;overflow-wrap:anywhere;";
+          title.textContent = rx.label;
+          const sub = document.createElement("div");
+          sub.style.cssText = "font-size:0.76rem;color:var(--text-muted);font-family:var(--font-mono);";
+          sub.textContent = `${rx.ip} • ${rx.status} • ${rx.mb} MB`;
+          meta.append(title, sub);
+          info.append(icon, meta);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-danger btn-sm";
+          btn.textContent = "Remove";
+          btn.addEventListener("click", () => {
+            state.receivers = state.receivers.filter((r) => r.id !== rx.id);
+            addHttpLog(403, "GET", `/stream?cid=${rx.id}`, "BLOCKED", "Disconnected by sender");
+            renderReceivers();
+            updateTelemetryUI();
+            showToast(`Removed ${rx.label}`);
+          });
+
+          row.append(info, btn);
+          list.appendChild(row);
+        });
+      }
+
+      $("networkSelect").addEventListener("change", (e) => {
+        state.ip = e.target.value;
+        updateServerUI();
+        showToast(`Switched interface to ${state.ip}`);
+      });
+
+      $("btnToggleServer").addEventListener("click", () => {
+        state.serverRunning = !state.serverRunning;
+        if (!state.serverRunning) {
+          clearTimeout(state.wifiTimer);
+          state.wifiDropped = false;
+          state.demoPlaying = false;
+        }
+        updateServerUI();
+        showToast(state.serverRunning ? "Sharing started!" : "Sharing paused.");
+      });
+
+      $("btnRestartServer").addEventListener("click", () => {
+        state.serverRunning = true;
+        state.wifiDropped = false;
+        updateServerUI();
+        addHttpLog(200, "BIND", `0.0.0.0:${state.port}`, "READY", "Server restarted");
+        showToast("Server restarted!", "success");
+      });
+
+      $("btnRotateToken").addEventListener("click", () => {
+        state.token = generateToken();
+        state.receivers = [];
+        syncMetadataUI();
+        updateServerUI();
+        addHttpLog(403, "AUTH", "/?token=old", "REVOKED", "New session token created");
+        showToast("New QR link generated — old devices removed.", "success");
+      });
+
+      $("btnCopyUrl").addEventListener("click", () => {
+        if (!state.serverRunning) {
+          showToast("Tap 'Start Sharing' first to activate this link.", "error");
+          return;
+        }
+        if (copyText(getStreamUrl())) {
+          const btn = $("btnCopyUrl");
+          btn.textContent = "Copied!";
+          clearTimeout(state.copyBtnTimer);
+          state.copyBtnTimer = setTimeout(() => { btn.textContent = "Copy"; state.copyBtnTimer = 0; }, 1400);
+          showToast("Link copied!", "success");
+        } else {
+          showToast("Please copy the link shown in the box.");
+        }
+      });
+
+      const TEST_DEVICES = ["Galaxy Tab S9 • Chrome", "Windows PC • Edge", "iPhone • Safari", "Smart TV • Browser"];
+      let devIdx = 0;
+      $("btnAddSimReceiver").addEventListener("click", () => {
+        if (!state.serverRunning) { showToast("Start sharing first.", "error"); return; }
+        if (state.receivers.length >= 5) { showToast("Max 5 devices connected.", "error"); return; }
+        const label = TEST_DEVICES[devIdx++ % TEST_DEVICES.length];
+        const rx = {
+          id: "rx-" + Math.random().toString(36).slice(2, 6),
+          label,
+          ip: `192.168.1.${40 + Math.floor(Math.random() * 140)}`,
+          status: "Watching",
+          mb: 4 + Math.floor(Math.random() * 14)
+        };
+        state.receivers.push(rx);
+        addHttpLog(200, "GET", "/?token=••••", "HANDSHAKE", label);
+        renderReceivers();
+        updateTelemetryUI();
+        showToast(`Connected: ${label}`, "success");
+      });
+
+      $("btnClearLogs").addEventListener("click", () => { $("httpLogTerminal").textContent = ""; });
+
+      // Help Modal
+      $("btnHelpModal")?.addEventListener("click", () => {
+        $("helpModal")?.classList.add("open");
+        $("btnCloseHelp")?.focus();
+      });
+      $("btnCloseHelp")?.addEventListener("click", () => $("helpModal")?.classList.remove("open"));
+      $("helpModal")?.addEventListener("click", (e) => {
+        if (e.target === $("helpModal")) $("helpModal").classList.remove("open");
+      });
+
+      // =========================================================================
+      // DEMO CINEMATIC CANVAS + BITRATE CHART (High-DPI, Low Idle CPU)
+      // =========================================================================
+      const STARS = Array.from({ length: 70 }, (_, i) => ({
+        x: ((i * 73) % 1000) / 1000,
+        y: ((i * 197) % 1000) / 1000,
+        r: (i % 3) * 0.55 + 0.65,
+        s: (i % 5) * 0.008 + 0.006
+      }));
+
+      function drawDemoFrame(t) {
+        const rect = playerStage.getBoundingClientRect();
+        const w = Math.max(320, Math.round(rect.width || 640));
+        const h = Math.max(180, Math.round(rect.height || 360));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (demoCanvas.width !== Math.round(w * dpr) || demoCanvas.height !== Math.round(h * dpr)) {
+          demoCanvas.width = Math.round(w * dpr);
+          demoCanvas.height = Math.round(h * dpr);
+        }
+        const ctx = demoCanvas.getContext("2d");
+        if (!ctx) return;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#0a0d1b");
+        grad.addColorStop(0.58, "#151232");
+        grad.addColorStop(1, "#070910");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Moving stars
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        for (let i = 0; i < STARS.length; i++) {
+          const st = STARS[i];
+          const px = ((st.x - t * st.s) % 1 + 1) % 1 * w;
+          const py = st.y * h * 0.85;
+          ctx.beginPath();
+          ctx.arc(px, py, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Glowing planet + orbital rings
+        const cx = w * 0.5 + Math.sin(t * 0.35) * w * 0.05;
+        const cy = h * 0.48 + Math.cos(t * 0.25) * h * 0.03;
+        const pr = Math.min(w, h) * 0.19;
+
+        const glow = ctx.createRadialGradient(cx, cy, pr * 0.5, cx, cy, pr * 2.2);
+        glow.addColorStop(0, "rgba(0,212,255,0.42)");
+        glow.addColorStop(0.5, "rgba(124,92,255,0.22)");
+        glow.addColorStop(1, "transparent");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pr * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.22 + Math.sin(t * 0.2) * 0.05);
+        ctx.strokeStyle = "rgba(0,212,255,0.55)";
+        ctx.lineWidth = Math.max(2, pr * 0.06);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pr * 1.9, pr * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        const pg = ctx.createRadialGradient(cx - pr * 0.35, cy - pr * 0.35, pr * 0.1, cx, cy, pr);
+        pg.addColorStop(0, "#7C5CFF");
+        pg.addColorStop(0.65, "#1f2454");
+        pg.addColorStop(1, "#090b17");
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle live badge & timecode
+        ctx.fillStyle = "rgba(16,17,20,0.68)";
+        ctx.fillRect(14, 14, 178, 28);
+        ctx.fillStyle = "#00D4FF";
+        ctx.font = "700 11px ui-monospace, monospace";
+        ctx.fillText(`DEMO STREAM • ${fmtTime(t)}`, 24, 32);
+
+        if (!state.demoPlaying && state.mode === "demo") {
+          ctx.fillStyle = "rgba(16,17,20,0.42)";
+          ctx.fillRect(0, 0, w, h);
+        }
+      }
+
+      function resizeAndDrawChart() {
+        const rect = bitrateChart.parentElement.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        bitrateChart.width = Math.round(rect.width * dpr);
+        bitrateChart.height = Math.round(rect.height * dpr);
+        const ctx = bitrateChart.getContext("2d");
+        if (!ctx) return;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const pad = 16;
+        ctx.strokeStyle = "rgba(255,255,255,0.06)";
+        ctx.lineWidth = 1;
+        for (let i = 1; i <= 3; i++) {
+          const y = (h / 4) * i;
+          ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+        }
+
+        const data = state.bitrateHistory;
+        const max = Math.max(20, ...data);
+        ctx.beginPath();
+        data.forEach((val, idx) => {
+          const x = pad + (idx / Math.max(1, data.length - 1)) * (w - pad * 2);
+          const y = h - pad - (val / max) * (h - pad * 2);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = "#00D4FF";
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        ctx.lineTo(w - pad, h - pad);
+        ctx.lineTo(pad, h - pad);
+        ctx.closePath();
+        const fill = ctx.createLinearGradient(0, 0, 0, h);
+        fill.addColorStop(0, "rgba(0,212,255,0.28)");
+        fill.addColorStop(1, "rgba(0,212,255,0.01)");
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+
+      // =========================================================================
+      // ANDROID STUDIO CODE VIEWER & ZIP DOWNLOAD
+      // =========================================================================
+      const PROJECT_FILES = Array.from(document.querySelectorAll('script[type="text/plain"][data-file]')).map((el) => ({
+        name: el.dataset.file,
+        path: el.dataset.path,
+        // Restore closing script tags cleanly without risking HTML5 early close
+        content: (el.textContent || "").replace(/__CLOSE_SCRIPT__/g, "<" + "/script>").trim()
+      }));
+
+      let activeFileIdx = PROJECT_FILES.findIndex((f) => f.name === "MovieStreamingServer.kt");
+      if (activeFileIdx < 0) activeFileIdx = 0;
+
+      function renderFileTree() {
+        const tree = $("fileTree");
+        tree.textContent = "";
+        PROJECT_FILES.forEach((f, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "file-item" + (idx === activeFileIdx ? " active" : "");
+          btn.setAttribute("role", "option");
+          btn.setAttribute("aria-selected", String(idx === activeFileIdx));
+          const n = document.createElement("span");
+          n.className = "file-item-name";
+          n.textContent = f.name;
+          const p = document.createElement("span");
+          p.className = "file-item-path";
+          p.textContent = f.path;
+          btn.append(n, p);
+          btn.addEventListener("click", () => { activeFileIdx = idx; renderFileTree(); showActiveFile(); });
+          tree.appendChild(btn);
+        });
+      }
+
+      function showActiveFile() {
+        const f = PROJECT_FILES[activeFileIdx];
+        if (!f) return;
+        $("activeFileName").textContent = f.name;
+        $("activeFilePath").textContent = f.path;
+        $("codeViewer").textContent = f.content;
+      }
+
+      $("btnCopyCode").addEventListener("click", () => {
+        const f = PROJECT_FILES[activeFileIdx];
+        if (!f) return;
+        if (copyText(f.content)) showToast(`Copied ${f.name}`, "success");
+        else showToast("Could not copy automatically.");
+      });
+
+      $("btnDownloadZip").addEventListener("click", () => {
+        try {
+          const blob = ZipWriter.build(PROJECT_FILES);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "MovieBridge-Android.zip";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          showToast("Downloaded MovieBridge-Android.zip!", "success");
+        } catch (err) {
+          showToast("ZIP export failed: " + err.message, "error");
+        }
+      });
+
+      // =========================================================================
+      // MAIN ANIMATION LOOP & TELEMETRY TIMER
+      // =========================================================================
+      let lastFrameTs = performance.now();
+      function frameLoop(now) {
+        const rawDt = (now - lastFrameTs) / 1000;
+        lastFrameTs = now;
+        const safeDt = Math.min(Math.max(Number.isFinite(rawDt) ? rawDt : 0, 0), 0.1);
+
+        if (state.mode === "demo") {
+          const watchVisible = !document.hidden && $("tab-receiver").classList.contains("active");
+          const activeDemo = state.demoPlaying && !state.wifiDropped && state.serverRunning;
+          if (activeDemo) {
+            state.demoCurrent += safeDt * state.demoSpeed;
+            if (state.demoCurrent >= state.demoDuration) {
+              state.demoCurrent = 0;
+              state.demoPlaying = false;
+              setPlaybackHealth("Finished", "cyan");
+              wakeControls();
+            }
+            state.demoDirty = true;
+            if (now - state.lastUiSyncTs >= 100 || !state.demoPlaying) {
+              state.lastUiSyncTs = now;
+              syncPlayerUi();
+            }
+          }
+          if (watchVisible && (activeDemo || state.demoDirty)) {
+            state.demoDirty = false;
+            drawDemoFrame(state.demoCurrent);
+          }
+        }
+        requestAnimationFrame(frameLoop);
+      }
+
+      const telemetryTimer = setInterval(() => {
+        if (document.hidden || !state.serverRunning || state.wifiDropped) return;
+        const activeCount = state.receivers.length;
+        const base = activeCount > 0 ? 6.5 * activeCount + Math.random() * 2.4 : 0.1;
+        state.bitrateHistory.push(Number(base.toFixed(1)));
+        if (state.bitrateHistory.length > 16) state.bitrateHistory.shift();
+        if (activeCount > 0 && isPlaying()) {
+          state.chunksServed++;
+          state.totalBytesSent += 512 * 1024;
+        }
+        updateTelemetryUI();
+        if ($("tab-sender").classList.contains("active") && $("techDetailsBox").classList.contains("open")) {
+          resizeAndDrawChart();
+        }
+      }, 2200);
+
+      window.addEventListener("resize", () => {
+        state.demoDirty = true;
+        if (!state.resizeRafId) {
+          state.resizeRafId = requestAnimationFrame(() => {
+            state.resizeRafId = 0;
+            if ($("techDetailsBox").classList.contains("open")) resizeAndDrawChart();
+          });
+        }
+      });
+
+      window.addEventListener("beforeunload", () => {
+        clearInterval(telemetryTimer);
+        clearTimeout(state.wifiTimer);
+        clearTimeout(state.copyBtnTimer);
+        clearTimeout(state.hideCtrlTimer);
+        if (state.seekRafId) cancelAnimationFrame(state.seekRafId);
+        if (state.resizeRafId) cancelAnimationFrame(state.resizeRafId);
+        if (state.movieObjectUrl) URL.revokeObjectURL(state.movieObjectUrl);
+      });
+
+      // Safe Initialization (Works whether DOM is still loading or already ready)
+      function init() {
+        syncMetadataUI();
+        renderCodecMatrix();
+        updateServerUI();
+        renderFileTree();
+        showActiveFile();
+        addHttpLog(200, "BIND", `0.0.0.0:${state.port}`, "READY", "MovieBridge LAN server listening");
+        addHttpLog(206, "GET", "/stream?token=••••", "bytes=0-16777215/1975684956", "iPad Air • Safari");
+        syncPlayerUi();
+        requestAnimationFrame(frameLoop);
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
